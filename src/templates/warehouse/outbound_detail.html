@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Phiếu Xuất {{ receipt.receipt_code }} (WHS-03) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-lots/{{ receipt.lot_code }}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại hồ sơ lô {{ receipt.lot_code }}
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">Phiếu Xuất Kho: {{ receipt.receipt_code }}</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge rounded-0 {% if receipt.status == 'POSTED' %}bg-success{% elif receipt.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %} fs-6">
+                {{ receipt.status }}
+            </span>
+        </div>
+    </div>
+
+    {% if receipt.status == 'DRAFT' %}
+    <div class="alert alert-light rounded-0 border small mb-3">
+        <i class="bi bi-info-circle text-primary me-1"></i> {{ receipt.non_reserving_notice }}
+    </div>
+    {% endif %}
+
+    {% if success_message %}
+    <div class="alert alert-success rounded-0 border small mb-3"><i class="bi bi-check-circle me-1"></i> {{ success_message }}</div>
+    {% endif %}
+    {% if warning_message %}
+    <div class="alert alert-warning rounded-0 border small mb-3"><i class="bi bi-exclamation-triangle me-1"></i> {{ warning_message }}</div>
+    {% endif %}
+    {% if error_message %}
+    <div class="alert alert-danger rounded-0 border small mb-3"><i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}</div>
+    {% endif %}
+
+    {% if receipt.status == 'POSTED' %}
+    <div class="alert alert-light rounded-0 border small mb-3">
+        <i class="bi bi-lock-fill text-success me-1"></i>
+        Phiếu xuất đã xác nhận <strong>POSTED</strong> lúc {{ receipt.confirmed_at_display }} bởi <strong>{{ receipt.confirmed_by_username }}</strong> và không thể sửa/hủy hoặc đổi liên kết vận tải. Mọi điều chỉnh sai sót thực hiện qua nghiệp vụ điều chỉnh kho (<strong>WHS-05</strong>).
+    </div>
+    {% elif receipt.status == 'CANCELLED' %}
+    <div class="alert alert-secondary rounded-0 border small mb-3">
+        <i class="bi bi-x-circle me-1"></i>
+        Phiếu xuất nháp đã bị hủy (<strong>CANCELLED</strong>) lúc {{ receipt.cancelled_at_display }} bởi <strong>{{ receipt.cancelled_by_username }}</strong>. Lý do: {{ receipt.cancel_reason or 'Không ghi chú' }}.
+    </div>
+    {% endif %}
+
+    <div class="card rounded-0 border shadow-sm mb-4 whs-reveal">
+        <div class="card-header bg-light fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-file-earmark-arrow-up me-1 text-primary"></i> Thông Tin Chứng Từ Xuất Kho (TPL-WHS-001)</span>
+            {% if current_user.role == 'WHS' and receipt.can_edit %}
+            <div class="d-flex gap-2">
+                <a href="/warehouse-lots/{{ receipt.lot_code }}/outbound-receipts/{{ receipt.receipt_code }}/edit" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                    <i class="bi bi-pencil-square me-1"></i> Sửa Phiếu Nháp
+                </a>
+                <button type="button" class="btn btn-success rounded-0 btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#confirmOutboundModal">
+                    <i class="bi bi-check2-square me-1"></i> Xác Nhận Xuất Kho (POSTED)
+                </button>
+                <button type="button" class="btn btn-outline-danger rounded-0 btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#cancelOutboundModal">
+                    <i class="bi bi-trash me-1"></i> Hủy Nháp
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small">
+                <div class="col-md-3"><strong>Mã Lô:</strong> {{ receipt.lot_code }}</div>
+                <div class="col-md-3"><strong>Đơn Kho 1-1:</strong> {{ receipt.order_code or '-' }}</div>
+                <div class="col-md-3"><strong>Thời điểm xuất:</strong> {{ receipt.issued_at_display }}</div>
+                <div class="col-md-3"><strong>Người lập nháp:</strong> {{ receipt.created_by_username }}</div>
+                <div class="col-md-4"><strong>Người nhận hàng:</strong> {{ receipt.recipient_name }}</div>
+                <div class="col-md-4"><strong>Điểm / đơn vị nhận:</strong> {{ receipt.destination_unit }}</div>
+                <div class="col-md-4"><strong>Đơn vận tải liên kết:</strong> {{ receipt.linked_transport_order_code or 'Chưa liên kết' }}</div>
+                <div class="col-md-12"><strong>Ghi chú:</strong> {{ receipt.notes or '-' }}</div>
+            </div>
+
+            {% if receipt.linked_transport %}
+            <div class="alert alert-light rounded-0 border small mt-3 mb-0">
+                <strong><i class="bi bi-truck me-1 text-primary"></i> Thông tin giao nhận vận tải liên kết:</strong>
+                Mã đơn {{ receipt.linked_transport.order_code }} (Chuyến {{ receipt.linked_transport.trip_reference_code or '-' }} · Trạng thái {{ receipt.linked_transport.trip_status or receipt.linked_transport.order_status }})
+                · Điểm lấy: {{ receipt.linked_transport.pickup_address or '-' }} → Điểm giao: {{ receipt.linked_transport.delivery_address or '-' }}.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-list-ol me-1 text-primary"></i> Chi Tiết Dòng Hàng Xuất &amp; Tồn Kho Hiện Tại (Mới Nhất)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Hàng</th>
+                        <th>Tên Hàng</th>
+                        <th>Đơn Vị Đếm</th>
+                        <th>SL Xuất Trên Phiếu</th>
+                        <th>Tồn Hiện Tại Mới Nhất (Lô)</th>
+                        <th>Ghi Chú</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if receipt.lines %}
+                    {% for ln in receipt.lines %}
+                    <tr>
+                        <td class="fw-bold">{{ ln.item_code }}</td>
+                        <td>{{ ln.item_description }}</td>
+                        <td>{{ ln.counting_unit }}</td>
+                        <td class="fw-bold text-primary">{{ ln.issued_quantity }}</td>
+                        <td class="fw-bold {% if receipt.status == 'DRAFT' and ln.live_stock_quantity < ln.issued_quantity %}text-danger{% endif %}">
+                            {{ ln.live_stock_quantity }}
+                        </td>
+                        <td class="small">{{ ln.line_notes or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted small">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Không có dòng hàng nào trong phiếu xuất.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if current_user.role == 'WHS' and receipt.can_edit %}
+<div class="modal fade" id="confirmOutboundModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-0">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">Xác Nhận Xuất Kho (POSTED)</h5>
+                <button type="button" class="btn-close rounded-0" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <form method="post" action="/warehouse-lots/{{ receipt.lot_code }}/outbound-receipts/{{ receipt.receipt_code }}/confirm">
+                <div class="modal-body small">
+                    <input type="hidden" name="version" value="{{ receipt.version }}">
+                    <input type="hidden" name="idempotency_key" value="{{ confirm_idempotency_key }}">
+                    Hệ thống sẽ kiểm tra lại tồn kho hiện tại trên tất cả các dòng; nếu đủ tồn, phiếu chuyển sang <strong>POSTED</strong> và trừ tồn đúng số lượng (khóa chỉnh sửa tại WHS-03, điều chỉnh qua WHS-05). Nếu không đủ tồn, giao dịch hủy an toàn và giữ phiếu ở trạng thái <strong>DRAFT</strong>.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary rounded-0 btn-sm" data-bs-dismiss="modal">Quay lại</button>
+                    <button type="submit" class="btn btn-success rounded-0 btn-sm fw-semibold">Xác Nhận POSTED</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cancelOutboundModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-0">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">Hủy Phiếu Xuất Nháp (CANCELLED)</h5>
+                <button type="button" class="btn-close rounded-0" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <form method="post" action="/warehouse-lots/{{ receipt.lot_code }}/outbound-receipts/{{ receipt.receipt_code }}/cancel">
+                <div class="modal-body small">
+                    <input type="hidden" name="version" value="{{ receipt.version }}">
+                    <label class="form-label fw-semibold" for="cancel_reason">Lý do hủy phiếu nháp</label>
+                    <input type="text" class="form-control rounded-0 form-control-sm" id="cancel_reason" name="cancel_reason" maxlength="500" placeholder="VD: Khách đổi lịch giao nhận">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary rounded-0 btn-sm" data-bs-dismiss="modal">Giữ lại</button>
+                    <button type="submit" class="btn btn-danger rounded-0 btn-sm fw-semibold">Xác Nhận Hủy Nháp</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-reveal", { opacity: 0, y: 12, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,113 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-09 Pre-Execution Order Cancellation API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-09: SAL cancellation proposal (TPL-SAL-002), MGR controlled
+    pre-execution order cancellation (BR-15), atomic operational/booking release (NFR-05),
+    MGR rejection of cancel proposals, and strict preservation of original CONFIRMED request & quotes.
+
+paths:
+  /api/v1/sales/orders/{order_code}/cancel-requests:
+    post:
+      summary: SAL gửi đề nghị hủy đơn trước thực hiện (TPL-SAL-002 -> PENDING_REVIEW cho MGR)
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                impact_summary:
+                  type: string
+                  maxLength: 500
+      responses:
+        "201":
+          description: ApiResponse[OrderCancellationRequestItem] ở trạng thái PENDING_REVIEW
+        "400":
+          description: Đơn không thỏa điều kiện BR-15 (đã bắt đầu thực hiện, đã thu tiền, còn phụ phí PENDING/APPROVED) hoặc thiếu lý do
+        "403":
+          description: Không phải SAL bị từ chối
+        "404":
+          description: Không tìm thấy đơn dịch vụ
+
+  /api/v1/sales/cancellations/{cancellation_code}/reject:
+    post:
+      summary: MGR từ chối đề nghị hủy đơn của SAL kèm lý do bắt buộc
+      parameters:
+        - name: cancellation_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [review_notes, version]
+              properties:
+                review_notes:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[OrderCancellationRequestItem] trạng thái REJECTED; đơn giữ nguyên
+        "400":
+          description: Đã xử lý trước đó hoặc thiếu lý do
+        "403":
+          description: Chỉ MGR được từ chối
+        "409":
+          description: Xung đột phiên bản
+
+  /api/v1/sales/orders/{order_code}/cancel:
+    post:
+      summary: MGR chốt hủy đơn trước thực hiện (BR-15) — cập nhật đơn/vận hành CANCELLED & giải phóng lịch xe/tài xế
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, version]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[ServiceOrderDetail] đã chuyển CANCELLED, phải thu = 0 (NOT_APPLICABLE), giải phóng booking
+        "400":
+          description: Vi phạm BR-15 (đã bắt đầu thực hiện, có khoản thu > 0, còn phụ phí PENDING/APPROVED, thiếu lý do hoặc đã hủy)
+        "403":
+          description: Mọi vai trò ngoài MGR (bao gồm SAL, DSP, WHS, FIN, ADM) bị từ chối
+        "404":
+          description: Không tìm thấy đơn dịch vụ
+        "409":
+          description: Xung đột phiên bản đồng thời khi hủy (SRS Mục 5)

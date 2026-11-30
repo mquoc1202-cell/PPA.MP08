@@ -1,0 +1,50 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title if page else "Câu Hỏi Thường Gặp (FAQ)" }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">GIẢI ĐÁP THẮC MẮC (FAQ-PUB-001)</span>
+        <h1 class="h2 fw-bold mb-2">{{ page.title if page else "Câu Hỏi Thường Gặp" }}</h1>
+        {% if page and page.summary %}
+        <p class="text-muted mb-3">{{ page.summary }}</p>
+        {% endif %}
+        {% if page and page.body_html %}
+        <div class="public-card p-3 small mb-4">
+            {{ page.body_html | safe }}
+        </div>
+        {% endif %}
+    </div>
+
+    {% set faqs = page.metadata.get("faqs", []) if page and page.metadata else [] %}
+    {% if faqs %}
+    <div class="accordion mb-4 gsap-reveal" id="publicFaqAccordion">
+        {% for item in faqs %}
+        <div class="accordion-item border mb-2">
+            <h2 class="accordion-header" id="faqHeading{{ loop.index }}">
+                <button class="accordion-button {% if not loop.first %}collapsed{% endif %} fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faqCollapse{{ loop.index }}" aria-expanded="{{ 'true' if loop.first else 'false' }}" aria-controls="faqCollapse{{ loop.index }}">
+                    <i class="bi bi-question-square text-primary me-2"></i> {{ item.q }}
+                </button>
+            </h2>
+            <div id="faqCollapse{{ loop.index }}" class="accordion-collapse collapse {% if loop.first %}show{% endif %}" aria-labelledby="faqHeading{{ loop.index }}" data-bs-parent="#publicFaqAccordion">
+                <div class="accordion-body small text-body">
+                    {{ item.a }}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="public-card p-5 text-center text-muted mb-4">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        Hiện chưa có câu hỏi thường gặp nào được xuất bản. Vui lòng <a href="/contact">liên hệ trực tiếp</a> để được giải đáp.
+    </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/contact" class="btn btn-outline-dark">Liên Hệ Tư Vấn</a>
+        <a href="/requests/new" class="btn btn-primary">Gửi Yêu Cầu Dịch Vụ</a>
+    </div>
+</div>
+{% endblock %}

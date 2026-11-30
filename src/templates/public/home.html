@@ -1,0 +1,166 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ home.hero.title if home.hero else "Trang Chủ - Freight Logistics" }}{% endblock %}
+
+{% block content %}
+<section class="public-hero-band py-5">
+    <div class="container px-3 px-lg-4 py-lg-4">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8 gsap-reveal">
+                <span class="overline text-primary d-block mb-2">HỆ THỐNG DỊCH VỤ VẬN TẢI &amp; LOGISTICS</span>
+                <h1 class="display-6 fw-bold text-white mb-3">
+                    {{ home.hero.title if home.hero else "Giải Pháp Vận Tải Nội Địa, Thuê Xe & Kho Trung Chuyển" }}
+                </h1>
+                <p class="lead text-light opacity-75 mb-4" style="font-weight: 300;">
+                    {{ home.hero.summary if home.hero and home.hero.summary else "Một đội xe chủ động, một kho trung chuyển tập trung và quy trình tiếp nhận minh bạch." }}
+                </p>
+                {% if home.hero and home.hero.body_html %}
+                <div class="text-light opacity-75 mb-4 small">
+                    {{ home.hero.body_html | safe }}
+                </div>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/services" class="btn btn-primary px-4 py-2 fw-semibold">
+                        <i class="bi bi-grid-3x3-gap me-1"></i> Khám Phá 3 Dịch Vụ
+                    </a>
+                    <a href="/requests/new" class="btn btn-outline-light px-4 py-2 fw-semibold">
+                        <i class="bi bi-send me-1"></i> Gửi Yêu Cầu Tư Vấn
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-4 gsap-reveal">
+                <div class="bg-dark border border-secondary p-4">
+                    <div class="overline text-primary mb-2">KÊNH TIẾP NHẬN NHANH</div>
+                    {% set cmeta = home.contact.metadata if home.contact and home.contact.metadata else {} %}
+                    <div class="mb-3">
+                        <div class="small text-secondary">Hotline tư vấn</div>
+                        <a href="tel:{{ cmeta.get('hotline', '19001088') }}" class="fs-5 fw-bold text-white text-decoration-none">
+                            <i class="bi bi-telephone-fill text-primary me-2"></i>{{ cmeta.get('hotline_display', '1900 1088') }}
+                        </a>
+                    </div>
+                    <div class="mb-3">
+                        <div class="small text-secondary">Email hỗ trợ</div>
+                        <a href="mailto:{{ cmeta.get('email', 'contact@freight-logistics.vn') }}" class="text-white text-decoration-none">
+                            <i class="bi bi-envelope-fill text-primary me-2"></i>{{ cmeta.get('email', 'contact@freight-logistics.vn') }}
+                        </a>
+                    </div>
+                    <div class="small text-secondary">
+                        <i class="bi bi-clock me-1"></i> {{ cmeta.get('working_hours', 'Thứ 2 – Thứ 7: 07:30 – 18:00 (Asia/Ho_Chi_Minh)') }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if home.hero and home.hero.metadata and home.hero.metadata.get("highlights") %}
+<section class="py-4 bg-white border-bottom">
+    <div class="container px-3 px-lg-4">
+        <div class="row g-3">
+            {% for item in home.hero.metadata.get("highlights", []) %}
+            <div class="col-md-4 gsap-reveal">
+                <div class="p-3 border h-100 bg-light">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bi {{ item.icon }} fs-4 text-primary me-2"></i>
+                        <h2 class="h6 mb-0 fw-bold">{{ item.title }}</h2>
+                    </div>
+                    <p class="small text-muted mb-0">{{ item.desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<section class="py-5">
+    <div class="container px-3 px-lg-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+            <div>
+                <span class="overline text-primary d-block mb-1">DANH MỤC DỊCH VỤ CỐT LÕI</span>
+                <h2 class="h4 fw-bold mb-0">Ba Dịch Vụ Chính</h2>
+            </div>
+            <a href="/services" class="btn btn-sm btn-outline-primary">
+                Xem Tất Cả Dịch Vụ <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+
+        {% if home.services %}
+        <div class="row g-4">
+            {% for svc in home.services %}
+            <div class="col-lg-4 gsap-reveal">
+                <div class="public-card p-4 h-100 d-flex flex-column">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <i class="bi {{ svc.metadata.get('icon', 'bi-box-seam') }} fs-3 text-primary"></i>
+                        {% if svc.service_code %}
+                        <span class="badge bg-light text-dark border">{{ svc.service_code }}</span>
+                        {% endif %}
+                    </div>
+                    <h3 class="h5 fw-bold mb-2">{{ svc.title }}</h3>
+                    <p class="text-muted small flex-grow-1">{{ svc.summary }}</p>
+                    {% if svc.reference_price_note %}
+                    <div class="public-price-note small mb-3">
+                        <div class="fw-semibold text-dark">{{ svc.reference_price_note }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ svc.price_disclaimer }}</div>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex flex-wrap gap-2 mt-auto pt-2">
+                        <a href="/services/{{ svc.slug }}" class="btn btn-sm btn-outline-dark">
+                            Chi Tiết
+                        </a>
+                        <a href="/requests/new{% if svc.service_code %}?service={{ svc.service_code }}{% endif %}" class="btn btn-sm btn-primary ms-auto">
+                            <i class="bi bi-send me-1"></i> Gửi Yêu Cầu
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="public-card p-5 text-center text-muted">
+            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+            Hiện chưa có dịch vụ nào được xuất bản công khai. Vui lòng liên hệ trực tiếp qua hotline hoặc email để được tư vấn.
+        </div>
+        {% endif %}
+
+        {% if home.hero and home.hero.reference_price_note %}
+        <div class="alert alert-light border mt-4 mb-0 small text-muted">
+            <i class="bi bi-info-circle text-primary me-1"></i>
+            <strong>Lưu ý giá tham khảo:</strong> {{ home.hero.reference_price_note }} ({{ home.hero.price_disclaimer }})
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="py-4 bg-white border-top">
+    <div class="container px-3 px-lg-4">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6 gsap-reveal">
+                <span class="overline text-primary d-block mb-1">NĂNG LỰC VẬN HÀNH</span>
+                <h2 class="h5 fw-bold mb-2">{{ home.about_summary.title if home.about_summary else "Hồ Sơ Công Ty" }}</h2>
+                <p class="text-muted small mb-3">
+                    {{ home.about_summary.summary if home.about_summary else "Thông tin tổng quan về đội xe, kho bãi và quy trình vận hành." }}
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/about" class="btn btn-sm btn-outline-dark">Về Chúng Tôi</a>
+                    <a href="/fleet" class="btn btn-sm btn-outline-primary">Loại Xe Tham Khảo</a>
+                    <a href="/warehouse" class="btn btn-sm btn-outline-primary">Kho Trung Chuyển</a>
+                </div>
+            </div>
+            <div class="col-lg-6 gsap-reveal">
+                <div class="public-card p-4">
+                    <span class="overline text-primary d-block mb-1">QUY TRÌNH &amp; GIẢI ĐÁP</span>
+                    <h3 class="h6 fw-bold mb-2">{{ home.process_preview.title if home.process_preview else "Quy Trình Tiếp Nhận Dịch Vụ" }}</h3>
+                    <p class="small text-muted mb-3">
+                        {{ home.process_preview.summary if home.process_preview else "5 bước minh bạch từ gửi nhu cầu, báo giá VND đến bàn giao." }}
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="/process" class="btn btn-sm btn-primary">Xem Quy Trình</a>
+                        <a href="/faq" class="btn btn-sm btn-outline-secondary">Câu Hỏi Thường Gặp</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

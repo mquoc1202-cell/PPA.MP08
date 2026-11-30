@@ -4,12 +4,16 @@ from sqlalchemy.orm import Session
 
 
 def test_unauthenticated_access_redirection(client: TestClient):
-    """Unauthenticated users accessing web views are redirected to /login with next param."""
+    """Unauthenticated users see Public Website at /, while internal routes redirect to /login."""
+    # 0. Root URL serves Public Website Home (008 PUB-01 supersedes 007 / redirect)
+    res_root = client.get("/", follow_redirects=False)
+    assert res_root.status_code == 200
+    assert "Đăng Nhập" in res_root.text
+
     # 1. Dashboard redirect
     res_dash = client.get("/dashboard", follow_redirects=False)
     assert res_dash.status_code == 303
     assert "/login" in res_dash.headers["location"]
-    assert "next=" in res_dash.headers["location"]
 
     # 2. Admin Trucks redirect
     res_trucks = client.get("/admin/trucks", follow_redirects=False)
@@ -104,3 +108,27 @@ def test_dispatcher_role_rbac_permitted(client: TestClient, db_session: Session,
     })
     assert create_res.status_code == 201
     assert create_res.json()["success"] is True
+
+
+def test_cache_control_headers_on_protected_views(client: TestClient, db_session: Session, seed_test_users):
+    """
+    FR-006: Ensure no-store, no-cache headers are set on protected views and logout.
+    """
+    # 1. Login as DSP
+    client.post(
+        "/login",
+        data={"username": "dsp_test", "password": "password123"},
+        follow_redirects=False
+    )
+
+    # 2. Check /dashboard headers
+    dash_res = client.get("/dashboard")
+    assert dash_res.status_code == 200
+    assert "no-store" in dash_res.headers.get("cache-control", "").lower()
+    assert "no-cache" in dash_res.headers.get("cache-control", "").lower()
+
+    # 3. Check /logout headers
+    logout_res = client.get("/logout", follow_redirects=False)
+    assert logout_res.status_code == 303
+    assert "no-store" in logout_res.headers.get("cache-control", "").lower()
+

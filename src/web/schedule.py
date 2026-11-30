@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from src.core.database import get_db
 from src.core.templates import templates
-from src.core.security import get_current_user
+from src.core.security import require_role
 from src.schemas.auth import UserSession
 from src.models.truck import Truck, TruckStatus
 from src.models.driver import Driver, DriverStatus
@@ -24,7 +24,7 @@ def schedule_index_view(
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Render giao diện tra cứu lịch trình chiếm dụng của Xe tải hoặc Tài xế."""
     trucks = db.query(Truck).filter(Truck.status != TruckStatus.INACTIVE.value).order_by(Truck.plate_number.asc()).all()

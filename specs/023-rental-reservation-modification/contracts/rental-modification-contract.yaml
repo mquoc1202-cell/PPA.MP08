@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: Vehicle Rental Reservation Modification & Release API & Web Contract (RNT-02)
+  version: "1.0.0"
+  description: >
+    API & SSR endpoints for RNT-02 (Đổi hoặc bỏ giữ xe thuê không kèm tài xế trước bàn giao).
+    Enforces BR-05, BR-07, BR-08, BR-09, BR-16, BR-17, BR-18, NFR-01, NFR-05, and NFR-12.
+
+paths:
+  /api/v1/rentals/{rental_code}/available-trucks:
+    get:
+      summary: Tra cứu xe khả dụng (hỗ trợ mode=reserve cho UNASSIGNED và mode=modify cho RESERVED)
+      description: >
+        Strictly DSP only (NFR-01). When mode=modify on a RESERVED rental, excludes the rental's own
+        current ResourceBooking so same-truck window changes are evaluated accurately against other FREIGHT/RENTAL jobs.
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: mode
+          schema:
+            type: string
+            enum: [reserve, modify]
+            default: reserve
+        - in: query
+          name: truck_type
+          schema:
+            type: string
+        - in: query
+          name: min_capacity_kg
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: start_time
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: end_time
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: ApiResponse[List[AvailableTruckItem]]
+        "400":
+          description: Rental ineligible for selected mode or invalid window
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Non-DSP role rejected (NFR-01)
+
+  /api/v1/rentals/{rental_code}/modify-reservation:
+    post:
+      summary: DSP đổi xe hoặc khung giờ giữ xe trước bàn giao (RESERVED -> RESERVED, NFR-05)
+      description: >
+        Strictly DSP only (NFR-01). Requires reason and customer_communication_note.
+        Validates BR-07/BR-08/BR-09 before touching old booking; atomic rollback guarantees
+        old ResourceBooking is never lost on failure.
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [truck_id, start_time, end_time, reason, customer_communication_note, version]
+              properties:
+                truck_id:
+                  type: integer
+                  minimum: 1
+                start_time:
+                  type: string
+                  format: date-time
+                end_time:
+                  type: string
+                  format: date-time
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+                customer_communication_note:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[RentalDetail] with new truck/window and RESERVE_UPDATED audit
+        "400":
+          description: Status != RESERVED, missing reason/note, extra commercial fields, no-op, or inactive truck
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Non-DSP role rejected (NFR-01)
+        "404":
+          description: RentalRecord or target Truck not found
+        "409":
+          description: Schedule conflict (conflicting_bookings) or version conflict; old reservation preserved
+
+  /api/v1/rentals/{rental_code}/release-reservation:
+    post:
+      summary: DSP bỏ giữ xe đưa hồ sơ về UNASSIGNED (chưa hủy đơn — hủy đơn qua SAL-09)
+      description: >
+        Strictly DSP only (NFR-01). Requires reason and customer_communication_note.
+        Cancels ResourceBooking(s), unlinks truck, moves RentalRecord RESERVED -> UNASSIGNED,
+        syncs ServiceOrder.operational_status = UNASSIGNED while keeping ServiceOrder.status = CONFIRMED.
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, customer_communication_note, version]
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+                customer_communication_note:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[RentalDetail] returned to UNASSIGNED with RESERVE_RELEASED audit
+        "400":
+          description: Status != RESERVED, missing reason/note, or extra commercial fields
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Non-DSP role rejected (NFR-01)
+        "404":
+          description: RentalRecord not found
+        "409":
+          description: Concurrent version conflict
+
+  /rentals/{rental_code}/modify-reservation:
+    post:
+      summary: SSR DSP submit modify truck/window form (303 redirect on success; 400/409 preserves form & conflict table)
+  /rentals/{rental_code}/release-reservation:
+    post:
+      summary: SSR DSP submit release reservation form (303 redirect on success; 400/409 preserves form inputs)

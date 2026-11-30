@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Điều Chỉnh Chứng Từ Kho (WHS-05) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-lots" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Về danh sách hồ sơ lô kho
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">Hàng Đợi &amp; Lịch Sử Điều Chỉnh Kho (WHS-05)</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/warehouse-inventory" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-table me-1"></i> Tra Cứu Tồn (WHS-04)
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-light rounded-0 border small mb-3">
+        <i class="bi bi-shield-check text-primary me-1"></i>
+        <strong>Quy tắc BR-12:</strong> Chứng từ điều chỉnh chỉ áp dụng cho sai lệch số lượng trên phiếu nhập/xuất đã xác nhận (<strong>POSTED</strong>) của đơn còn <strong>IN_PROGRESS</strong>. Mọi thay đổi tồn chỉ có hiệu lực sau khi Quản lý (<strong>MGR</strong>) phê duyệt.
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger rounded-0 border small mb-3">
+        <i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-funnel me-1 text-primary"></i> Bộ Lọc Chứng Từ Điều Chỉnh
+        </div>
+        <div class="card-body">
+            <form method="get" action="/warehouse-adjustments" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="lot_code" class="form-label small fw-semibold">Mã Lô Kho</label>
+                    <input type="text" id="lot_code" name="lot_code" value="{{ filters.lot_code }}" class="form-control rounded-0 form-control-sm" placeholder="VD: LOT-2026...">
+                </div>
+                <div class="col-md-3">
+                    <label for="status" class="form-label small fw-semibold">Trạng Thái Phê Duyệt</label>
+                    <select id="status" name="status" class="form-select rounded-0 form-select-sm">
+                        <option value="">-- Tất cả --</option>
+                        <option value="PENDING" {% if filters.status == 'PENDING' %}selected{% endif %}>PENDING (Chờ duyệt MGR)</option>
+                        <option value="POSTED" {% if filters.status == 'POSTED' %}selected{% endif %}>POSTED (Đã chấp nhận)</option>
+                        <option value="REJECTED" {% if filters.status == 'REJECTED' %}selected{% endif %}>REJECTED (Đã từ chối)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="adjustment_type" class="form-label small fw-semibold">Loại Điều Chỉnh</label>
+                    <select id="adjustment_type" name="adjustment_type" class="form-select rounded-0 form-select-sm">
+                        <option value="">-- Tất cả --</option>
+                        <option value="INBOUND_DECREASE" {% if filters.adjustment_type == 'INBOUND_DECREASE' %}selected{% endif %}>Giảm nhập thừa (GRN)</option>
+                        <option value="OUTBOUND_RETURN" {% if filters.adjustment_type == 'OUTBOUND_RETURN' %}selected{% endif %}>Hoàn nhập xuất thừa (GIN)</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex justify-content-end gap-2">
+                    <a href="/warehouse-adjustments" class="btn btn-outline-secondary rounded-0 btn-sm fw-semibold">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Xóa Lọc
+                    </a>
+                    <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                        <i class="bi bi-search me-1"></i> Lọc Danh Sách
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm whs-adj-reveal">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-sliders2 me-1 text-primary"></i> Danh Sách Chứng Từ Điều Chỉnh ({{ total }} chứng từ)</span>
+            <span class="small text-muted fw-normal">Trang {{ page }} / {{ total_pages }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Chứng Từ</th>
+                        <th>Mã Lô / Đơn</th>
+                        <th>Loại &amp; Phiếu Nguồn</th>
+                        <th>Hàng Hóa</th>
+                        <th class="text-end">SL Điều Chỉnh</th>
+                        <th>Trạng Thái</th>
+                        <th>Người Đề Nghị / Lý Do</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                        {% for item in items %}
+                        <tr>
+                            <td class="fw-bold">
+                                <a href="/warehouse-adjustments/{{ item.adjustment_code }}" class="text-decoration-none">{{ item.adjustment_code }}</a>
+                                {% if item.has_evidence %}<i class="bi bi-paperclip text-primary ms-1" title="Có tệp bằng chứng"></i>{% endif %}
+                            </td>
+                            <td class="small">
+                                <a href="/warehouse-lots/{{ item.lot_code }}" class="fw-semibold text-decoration-none">{{ item.lot_code }}</a>
+                                <div class="text-muted">{{ item.order_code or '-' }}</div>
+                            </td>
+                            <td class="small">
+                                <div>{{ item.adjustment_type_label }}</div>
+                                <a href="{{ item.source_receipt_url }}" class="text-muted text-decoration-none">{{ item.source_receipt_code }}</a>
+                            </td>
+                            <td class="small">
+                                <span class="fw-semibold">{{ item.item_code }}</span> ({{ item.counting_unit }})
+                            </td>
+                            <td class="text-end fw-bold">
+                                <span class="badge rounded-0 {% if item.adjustment_type == 'INBOUND_DECREASE' %}bg-danger{% else %}bg-primary{% endif %}">
+                                    {{ item.stock_delta_display }} {{ item.counting_unit }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge rounded-0 {% if item.status == 'POSTED' %}bg-success{% elif item.status == 'PENDING' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ item.status }}
+                                </span>
+                            </td>
+                            <td class="small">
+                                <div>{{ item.requested_by_username }} · {{ item.requested_at_display }}</div>
+                                <div class="text-muted">{{ item.reason }}</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                <a href="/warehouse-adjustments/{{ item.adjustment_code }}" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                                    <i class="bi bi-eye me-1"></i> {% if item.can_approve %}Duyệt / Chi Tiết{% else %}Chi Tiết{% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Chưa có chứng từ điều chỉnh kho nào khớp bộ lọc.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-adj-reveal", { y: 10, opacity: 0, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

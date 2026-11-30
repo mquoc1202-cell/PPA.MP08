@@ -1,0 +1,725 @@
+{% extends "base.html" %}
+
+{% block title %}Khoản Phải Thu {{ detail.order_code }} (PAY-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <!-- Navy Header Band (#1a2129, 0px radius) -->
+    <div class="card border-0 rounded-0 shadow-sm mb-4" style="background-color: #1a2129; color: #ffffff;">
+        <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <a href="/finance/receivables" class="text-decoration-none small text-light opacity-75">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách khoản phải thu
+                </a>
+                <h1 class="h4 fw-bold text-uppercase mb-0 mt-1" style="letter-spacing: 0.03em;">
+                    <i class="bi bi-receipt me-2 text-primary"></i>Chi Tiết Xác Định Phải Thu: {{ detail.order_code }}
+                </h1>
+                <div class="small text-light opacity-75 mt-1">
+                    Khách hàng: <strong>{{ detail.snapshot_customer_name }}</strong> ({{ detail.snapshot_customer_code }})
+                    • Dịch vụ: <strong>{{ detail.service_type }}</strong>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge rounded-0 {% if detail.order_status == 'CANCELLED' %}bg-secondary{% elif detail.order_status == 'COMPLETED' %}bg-success{% elif detail.order_status == 'IN_PROGRESS' %}bg-primary{% else %}bg-warning text-dark{% endif %} fs-6">
+                    Đơn: {{ detail.order_status }}
+                </span>
+                <span class="badge rounded-0 {% if detail.payment_status == 'PAID' %}bg-success{% elif detail.payment_status == 'PARTIALLY_PAID' %}bg-primary{% elif detail.payment_status == 'NOT_APPLICABLE' %}bg-secondary{% else %}bg-warning text-dark{% endif %} fs-6">
+                    Thanh toán: {{ detail.payment_status }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success border rounded-0 small mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+    </div>
+    {% endif %}
+    {% if error_message %}
+    <div class="alert alert-danger border rounded-0 small mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    {% if detail.order_status == 'CANCELLED' %}
+    <div class="alert alert-secondary border rounded-0 small mb-4" role="alert">
+        <div class="fw-bold"><i class="bi bi-x-circle-fill me-1"></i> Đơn Dịch Vụ Đã Hủy (CANCELLED — BR-13 / BR-16)</div>
+        <div class="mt-1">
+            Đơn này không còn nghĩa vụ phải thu chuẩn trong hệ thống (<strong>Phải thu hiệu lực = 0 VND</strong>, trạng thái <code>NOT_APPLICABLE</code>) và đã được loại khỏi danh sách cần thu mặc định. Giá trị báo giá gốc (<strong>{{ "{:,}".format(detail.locked_amount_vnd).replace(",", ".") }} VND</strong>) vẫn được bảo toàn nguyên vẹn cho mục đích tra cứu lịch sử.
+        </div>
+        {% if detail.cancellation_reason %}
+        <div class="mt-1"><strong>Lý do hủy ({{ detail.cancelled_at_display or '-' }}):</strong> {{ detail.cancellation_reason }}</div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Receivable Calculation Summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-2">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">Giá Báo Giá Chốt</div>
+                    <div class="h5 fw-bold mb-0 mt-1">{{ "{:,}".format(detail.locked_amount_vnd).replace(",", ".") }} <span class="small fw-normal">VND</span></div>
+                    <div class="small text-muted">{{ detail.locked_quote_code }} (v{{ detail.locked_quote_version }})</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">Phụ Phí APPROVED</div>
+                    <div class="h5 fw-bold mb-0 mt-1 text-primary">{{ "{:,}".format(detail.approved_surcharges_vnd).replace(",", ".") }} <span class="small fw-normal">VND</span></div>
+                    <div class="small text-muted">{{ detail.approved_surcharges | length }} khoản đã duyệt</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card border border-primary rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small fw-semibold">Tổng Phải Thu</div>
+                    <div class="h5 fw-bold mb-0 mt-1 text-primary">{{ "{:,}".format(detail.total_receivable_vnd).replace(",", ".") }} <span class="small fw-normal">VND</span></div>
+                    <div class="small text-muted">Tính theo BR-13</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">Đã Thu Hợp Lệ</div>
+                    <div class="h5 fw-bold mb-0 mt-1" style="color: #22c55e;">{{ "{:,}".format(detail.collected_amount_vnd).replace(",", ".") }} <span class="small fw-normal">VND</span></div>
+                    <div class="small text-muted">Độc lập vận hành (BR-06)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small fw-semibold">Còn Phải Thu</div>
+                    <div class="h5 fw-bold mb-0 mt-1 {% if detail.remaining_amount_vnd > 0 %}text-danger{% else %}text-muted{% endif %}">{{ "{:,}".format(detail.remaining_amount_vnd).replace(",", ".") }} <span class="small fw-normal">VND</span></div>
+                    <div class="small text-muted">Số dư hiện hành</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body py-2 px-3">
+                    <div class="text-muted small">Hạn Thanh Toán</div>
+                    <div class="h5 fw-bold mb-0 mt-1">{{ detail.payment_due_date_display }}</div>
+                    <div class="small">
+                        {% if detail.is_payment_overdue %}
+                        <span class="badge bg-danger rounded-0">Quá hạn</span>
+                        {% else %}
+                        <span class="text-muted">Trong hạn / Theo dõi</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Immutability Notice (FR-005) -->
+    <div class="alert alert-light border rounded-0 small mb-4">
+        <i class="bi bi-lock-fill me-1 text-primary"></i>
+        <strong>Khóa nguồn giá tài chính (FR-005):</strong> Bộ phận Tài chính (<code>FIN</code>) không chỉnh sửa trực tiếp giá báo giá đã chốt hay phê duyệt/sửa phụ phí tại đây. Mọi thay đổi doanh thu phải xuất phát từ bản báo giá chốt đơn (<code>SAL-06</code>) hoặc quyết định phê duyệt phụ phí của Quản lý (<code>SAL-08</code>).
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Locked Quote Lines -->
+        <div class="col-lg-6">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-header bg-light rounded-0 fw-bold d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-file-earmark-lock me-1 text-primary"></i> Báo Giá Đã Chốt: {{ detail.locked_quote_code }} (v{{ detail.locked_quote_version }})</span>
+                    <span class="small text-muted fw-normal">Chốt lúc {{ detail.confirmed_at_display }}</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">#</th>
+                                <th>Hạng Mục Phí</th>
+                                <th>SL / ĐVT</th>
+                                <th class="text-end">Đơn Giá</th>
+                                <th class="text-end pe-3">Thành Tiền (VND)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.locked_quote_lines %}
+                            {% for ln in detail.locked_quote_lines %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ ln.line_order }}</td>
+                                <td class="small">{{ ln.description }}</td>
+                                <td class="small">{{ ln.quantity }} {{ ln.unit }}</td>
+                                <td class="text-end small">{{ "{:,}".format(ln.unit_price_vnd).replace(",", ".") }}</td>
+                                <td class="text-end pe-3 fw-semibold">{{ "{:,}".format(ln.line_amount_vnd).replace(",", ".") }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i> Không có dòng phí chi tiết.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Approved Surcharges Included in Receivable -->
+        <div class="col-lg-6">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-plus-square me-1 text-success"></i> Phụ Phí Đã Phê Duyệt (<code>APPROVED</code> — Cộng Vào Phải Thu)
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Mã Phụ Phí</th>
+                                <th>Lý Do</th>
+                                <th>Người Duyệt</th>
+                                <th class="text-end pe-3">Số Tiền (VND)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.approved_surcharges %}
+                            {% for sc in detail.approved_surcharges %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ sc.surcharge_code }}</td>
+                                <td class="small">{{ sc.reason }}</td>
+                                <td class="small">{{ sc.reviewed_by_username or '-' }} <span class="text-muted">({{ sc.reviewed_at_display or '-' }})</span></td>
+                                <td class="text-end pe-3 fw-semibold text-primary">{{ "{:,}".format(sc.amount_vnd).replace(",", ".") }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i> Chưa có phụ phí APPROVED nào được cộng vào đơn.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Excluded Non-Approved Surcharges & Reference Quotes (FR-002 / FR-004) -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-exclamation-triangle me-1 text-warning"></i> Phụ Phí Chờ Duyệt / Từ Chối (KHÔNG Cộng Vào Phải Thu)
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Mã</th>
+                                <th>Trạng Thái</th>
+                                <th>Lý Do</th>
+                                <th class="text-end pe-3">Giá Trị (VND)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.non_approved_surcharges %}
+                            {% for sc in detail.non_approved_surcharges %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ sc.surcharge_code }}</td>
+                                <td>
+                                    <span class="badge rounded-0 {% if sc.status == 'PENDING' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ sc.status }}</span>
+                                    <div class="small text-muted">Chưa tính vào tổng</div>
+                                </td>
+                                <td class="small">{{ sc.reason }}</td>
+                                <td class="text-end pe-3 text-muted">{{ "{:,}".format(sc.amount_vnd).replace(",", ".") }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i> Không có phụ phí PENDING hoặc REJECTED.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-files me-1 text-secondary"></i> Báo Giá Nháp / Không Hiệu Lực Liên Quan (Loại Trừ Theo BR-13)
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Mã Báo Giá</th>
+                                <th>Trạng Thái</th>
+                                <th>Ghi Chú Loại Trừ</th>
+                                <th class="text-end pe-3">Giá Trị (VND)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.reference_other_quotes %}
+                            {% for rq in detail.reference_other_quotes %}
+                            <tr>
+                                <td class="ps-3 fw-bold">{{ rq.quote_code }} (v{{ rq.version_number }})</td>
+                                <td><span class="badge bg-secondary rounded-0">{{ rq.status }}</span></td>
+                                <td class="small text-muted">{{ rq.exclusion_reason }}</td>
+                                <td class="text-end pe-3 text-muted">{{ "{:,}".format(rq.total_amount_vnd).replace(",", ".") }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-inbox fs-3 d-block mb-1"></i> Không có phiên bản báo giá nháp hoặc bị thay thế nào khác.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Collections Ledger & FIN Collection Form (PAY-02 / BR-14) -->
+    <div class="card border rounded-0 shadow-sm mb-4">
+        <div class="card-header bg-light rounded-0 fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                <i class="bi bi-cash-stack me-1 text-success"></i> Lịch Sử Giao Dịch Thu Tiền (<code>POSTED</code> — Bất Biến BR-14)
+            </span>
+            <span class="small fw-normal text-muted">
+                Đã thu: <strong class="text-success">{{ "{:,}".format(detail.collected_amount_vnd).replace(",", ".") }} VND</strong>
+                • Còn phải thu: <strong class="{% if detail.remaining_amount_vnd > 0 %}text-danger{% else %}text-muted{% endif %}">{{ "{:,}".format(detail.remaining_amount_vnd).replace(",", ".") }} VND</strong>
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-light border rounded-0 small py-2 mb-3">
+                <i class="bi bi-info-circle me-1 text-primary"></i>
+                Bản ghi thu tiền nội bộ do Tài chính nhập; không phải xác nhận tiền từ ngân hàng hay hóa đơn kế toán. Các bản ghi <code>POSTED</code> không thể chỉnh sửa hoặc xóa.
+            </div>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Mã Giao Dịch</th>
+                            <th>Loại / Trạng Thái</th>
+                            <th>Phương Thức</th>
+                            <th>Tham Chiếu / Ghi Chú &amp; Lý Do Đảo</th>
+                            <th class="text-end">Số Tiền (VND)</th>
+                            <th>Thực Nhận</th>
+                            <th>Chứng Từ</th>
+                            <th>Người Ghi / Thời Điểm</th>
+                            <th class="text-end pe-3">Thao Tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if detail.payment_transactions %}
+                        {% for tx in detail.payment_transactions %}
+                        <tr>
+                            <td class="ps-3 fw-bold">
+                                {{ tx.transaction_code }}
+                                {% if tx.reversed_transaction_code %}
+                                <div class="small fw-normal text-danger">Đảo cho: {{ tx.reversed_transaction_code }}</div>
+                                {% elif tx.reversed_by_transaction_code %}
+                                <div class="small fw-normal text-muted">Đã đảo bởi: {{ tx.reversed_by_transaction_code }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if tx.is_reversal %}
+                                <span class="badge rounded-0 bg-danger">REVERSAL</span>
+                                {% else %}
+                                <span class="badge rounded-0 {% if tx.status == 'POSTED' %}bg-success{% else %}bg-secondary{% endif %}">{{ tx.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small fw-semibold">{{ tx.payment_method }}</td>
+                            <td class="small">
+                                {% if tx.reference_code %}<div><strong>Ref:</strong> {{ tx.reference_code }}</div>{% endif %}
+                                {% if tx.notes %}<div class="text-muted">{{ tx.notes }}</div>{% endif %}
+                                {% if tx.reversal_reason %}
+                                <div class="text-danger"><strong>Lý do đảo:</strong> {{ tx.reversal_reason }}</div>
+                                <div class="text-muted fst-italic">{{ tx.reversal_notice }}</div>
+                                {% endif %}
+                                {% if not tx.reference_code and not tx.notes and not tx.reversal_reason %}<span class="text-muted">-</span>{% endif %}
+                            </td>
+                            <td class="text-end fw-bold {% if tx.is_reversal %}text-danger{% elif tx.status == 'REVERSED' %}text-muted text-decoration-line-through{% else %}text-success{% endif %}">
+                                {% if tx.is_reversal %}-{% endif %}{{ "{:,}".format(tx.amount_vnd).replace(",", ".") }}
+                            </td>
+                            <td class="small">{{ tx.actual_paid_at_display }}</td>
+                            <td class="small">
+                                {% if tx.has_evidence %}
+                                <a href="/finance/payments/{{ tx.transaction_code }}/evidence" class="btn btn-outline-secondary btn-sm rounded-0 py-0 px-2">
+                                    <i class="bi bi-paperclip me-1"></i>{{ tx.evidence_original_name or 'Tải tệp' }}
+                                </a>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {{ tx.recorded_by_username }}
+                                <div class="text-muted">{{ tx.recorded_at_display }}</div>
+                            </td>
+                            <td class="text-end pe-3">
+                                {% if tx.can_reverse %}
+                                <button type="button" class="btn btn-outline-danger btn-sm rounded-0 js-open-reverse" data-reverse-tx="{{ tx.transaction_code }}" data-reverse-amount="{{ "{:,}".format(tx.amount_vnd).replace(",", ".") }}">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Đảo thu
+                                </button>
+                                {% else %}
+                                <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted small">
+                                <i class="bi bi-inbox fs-3 d-block mb-1"></i> Chưa có giao dịch thu tiền nào được ghi nhận cho đơn này.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if current_user.role == 'FIN' %}
+            <div id="pay_reverse_panel" class="border border-danger bg-light p-3 mb-4 {% if not reversal_form_data.get('transaction_code') %}d-none{% endif %}">
+                <form id="pay_reverse_form" method="post" action="/finance/payments/{{ reversal_form_data.get('transaction_code', '') }}/reverse" class="row g-3">
+                    <input type="hidden" name="order_code" value="{{ detail.order_code }}">
+                    <input type="hidden" name="idempotency_key" value="{{ reversal_form_data.get('idempotency_key', '') }}">
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                        <h2 class="h6 fw-bold text-danger mb-0">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Đảo Toàn Bộ Khoản Thu Nhập Sai:
+                            <span id="rev_target_code">{{ reversal_form_data.get('transaction_code', '') }}</span>
+                        </h2>
+                        <button type="button" id="pay_reverse_cancel" class="btn btn-outline-secondary btn-sm rounded-0">Đóng</button>
+                    </div>
+                    <div class="col-12 small text-muted">
+                        Đính chính sổ sách nội bộ; không phát sinh lệnh hoàn tiền tại ngân hàng. Toàn bộ số tiền giao dịch gốc sẽ được hoàn trả vào số còn phải thu và bản gốc sẽ giữ nguyên làm dấu vết kiểm toán.
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label small fw-semibold" for="rev_reason">
+                            Lý Do Đính Chính / Đảo Khoản Thu <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" maxlength="500" class="form-control form-control-sm rounded-0" id="rev_reason" name="reason" value="{{ reversal_form_data.get('reason', '') }}" placeholder="Ghi rõ lý do sai sót (tối thiểu 3 ký tự)..." required>
+                        <div class="form-text text-muted small">Từ 3 đến 500 ký tự, không chứa thẻ HTML/script (NFR-12).</div>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end justify-content-end">
+                        <button type="submit" class="btn btn-danger rounded-0 btn-sm fw-semibold w-100">
+                            <i class="bi bi-check2-circle me-1"></i> Xác Nhận Đảo Toàn Phần
+                        </button>
+                    </div>
+                </form>
+            </div>
+            {% endif %}
+
+            {% if detail.can_record_payment %}
+            <form method="post" action="/finance/receivables/{{ detail.order_code }}/payments" enctype="multipart/form-data" class="row g-3 border-top pt-3">
+                <div class="col-12">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-plus-circle me-1 text-primary"></i> Ghi Nhận Thu Tiền Mới (FIN — PAY-02)</h2>
+                </div>
+                <input type="hidden" name="idempotency_key" value="{{ payment_form_data.get('idempotency_key', '') }}">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="pay_amount">
+                        Số Tiền Thu (VND) <span class="text-danger">*</span>
+                    </label>
+                    <input type="number" min="1" max="{{ detail.remaining_amount_vnd }}" step="1" class="form-control form-control-sm rounded-0" id="pay_amount" name="amount_vnd" value="{{ payment_form_data.get('amount_vnd', '') }}" placeholder="VD: {{ detail.remaining_amount_vnd }}" required>
+                    <div class="form-text text-muted small">Nguyên dương VND (tối đa {{ "{:,}".format(detail.remaining_amount_vnd).replace(",", ".") }}).</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="pay_paid_at">
+                        Thời Điểm Thực Nhận <span class="text-danger">*</span>
+                    </label>
+                    <input type="datetime-local" class="form-control form-control-sm rounded-0" id="pay_paid_at" name="actual_paid_at" value="{{ payment_form_data.get('actual_paid_at', '') }}" required>
+                    <div class="form-text text-muted small">Giờ Việt Nam, không vượt hiện tại &gt; 15 phút.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="pay_method">
+                        Phương Thức Thu <span class="text-danger">*</span>
+                    </label>
+                    <select class="form-select form-select-sm rounded-0" id="pay_method" name="payment_method" required>
+                        <option value="BANK_TRANSFER" {% if payment_form_data.get('payment_method', 'BANK_TRANSFER') == 'BANK_TRANSFER' %}selected{% endif %}>BANK_TRANSFER (Chuyển khoản)</option>
+                        <option value="CASH" {% if payment_form_data.get('payment_method') == 'CASH' %}selected{% endif %}>CASH (Tiền mặt)</option>
+                    </select>
+                    <div class="form-text text-muted small">Chuyển khoản bắt buộc có mã tham chiếu.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="pay_ref">
+                        Mã Tham Chiếu / Chứng Từ <span id="pay_ref_star" class="text-danger {% if payment_form_data.get('payment_method', 'BANK_TRANSFER') != 'BANK_TRANSFER' %}d-none{% endif %}">*</span>
+                    </label>
+                    <input type="text" maxlength="120" class="form-control form-control-sm rounded-0" id="pay_ref" name="reference_code" value="{{ payment_form_data.get('reference_code', '') }}" placeholder="VD: VCB-FT2633012345">
+                    <div class="form-text text-muted small">Không trùng mã chuyển khoản trên cùng đơn.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="pay_notes">Ghi Chú Nội Bộ</label>
+                    <input type="text" maxlength="1000" class="form-control form-control-sm rounded-0" id="pay_notes" name="notes" value="{{ payment_form_data.get('notes', '') }}" placeholder="Nội dung đối soát hoặc ghi chú thu tiền...">
+                    <div class="form-text text-muted small">Tối đa 1.000 ký tự, không chứa thẻ HTML/script (NFR-12).</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="pay_evidence">Tệp Bằng Chứng (Tùy Chọn)</label>
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" class="form-control form-control-sm rounded-0" id="pay_evidence" name="evidence_file">
+                    <div class="form-text text-muted small">Định dạng PDF, JPG hoặc PNG ≤ 5 MB (NFR-07).</div>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                        <i class="bi bi-check2-square me-1"></i> Xác Nhận Ghi Thu Tiền (FIN)
+                    </button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Cancelled Order Financial Exceptions (FR-008) -->
+    {% if detail.order_status == 'CANCELLED' or detail.exception_obligations %}
+    <div class="card border rounded-0 shadow-sm mb-4">
+        <div class="card-header bg-light rounded-0 fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-journal-check me-1 text-primary"></i> Nghĩa Vụ Tài Chính Ngoại Lệ Sau Hủy (Tách Biệt Phải Thu Chuẩn)</span>
+            <span class="badge bg-warning text-dark rounded-0">Tổng ngoại lệ: {{ "{:,}".format(detail.exception_total_vnd).replace(",", ".") }} VND</span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive mb-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Mã Ngoại Lệ</th>
+                            <th class="text-end">Số Tiền (VND)</th>
+                            <th>Lý Do &amp; Căn Cứ</th>
+                            <th>Tham Chiếu</th>
+                            <th>Người Duyệt (FIN)</th>
+                            <th>Thời Điểm Duyệt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if detail.exception_obligations %}
+                        {% for ex in detail.exception_obligations %}
+                        <tr>
+                            <td class="ps-3 fw-bold">{{ ex.exception_code }}</td>
+                            <td class="text-end fw-bold text-primary">{{ "{:,}".format(ex.amount_vnd).replace(",", ".") }}</td>
+                            <td class="small">{{ ex.reason }}</td>
+                            <td class="small">{{ ex.reference_note or '-' }}</td>
+                            <td class="small">{{ ex.approved_by_username }}</td>
+                            <td class="small">{{ ex.approved_at_display }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-3 text-muted small">
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có hồ sơ nghĩa vụ tài chính ngoại lệ nào cho đơn hủy này.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if detail.can_create_cancellation_exception %}
+            <form method="post" action="/finance/receivables/{{ detail.order_code }}/exceptions" class="row g-3 border-top pt-3">
+                <input type="hidden" name="idempotency_key" value="{{ exc_form_data.get('idempotency_key', '') }}">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="exc_amount">
+                        Số Tiền Ngoại Lệ (VND) <span class="text-danger">*</span>
+                    </label>
+                    <input type="number" min="1" step="1" class="form-control form-control-sm rounded-0" id="exc_amount" name="amount_vnd" value="{{ exc_form_data.get('amount_vnd', '') }}" placeholder="VD: 500000" required>
+                    <div class="form-text text-muted small">Số nguyên dương VND (&gt; 0).</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="exc_ref">Tham Chiếu Biên Bản / Hồ Sơ</label>
+                    <input type="text" maxlength="500" class="form-control form-control-sm rounded-0" id="exc_ref" name="reference_note" value="{{ exc_form_data.get('reference_note', '') }}" placeholder="VD: BB-NGOAILE-2026-01">
+                    <div class="form-text text-muted small">Mã biên bản hoặc chứng từ đối chiếu (nếu có).</div>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="exc_reason">
+                        Lý Do Phê Duyệt Ngoại Lệ <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" maxlength="1000" class="form-control form-control-sm rounded-0" id="exc_reason" name="reason" value="{{ exc_form_data.get('reason', '') }}" placeholder="Ghi rõ lý do thỏa thuận tài chính sau hủy..." required>
+                    <div class="form-text text-muted small">Tối thiểu 3 ký tự, không chứa thẻ HTML/script (NFR-12).</div>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Phê Duyệt Hồ Sơ Ngoại Lệ (FIN)
+                    </button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Due Date History & SAL/FIN Update (PAY-04 / BR-17) -->
+    <div class="card border rounded-0 shadow-sm mb-4">
+        <div class="card-header bg-light rounded-0 fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span><i class="bi bi-calendar-event me-1 text-primary"></i> Lịch Sử &amp; Cập Nhật Ngày Đến Hạn Thanh Toán (PAY-04 / BR-17)</span>
+            <span class="small fw-normal text-muted">
+                Hạn hiện hành: <strong>{{ detail.payment_due_date_display }}</strong>
+                {% if detail.is_payment_overdue %}
+                <span class="badge bg-danger rounded-0 ms-1">Đang quá hạn</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive {% if detail.can_update_due_date %}mb-4{% endif %}">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Thời Điểm Sửa</th>
+                            <th>Hạn Cũ → Hạn Mới</th>
+                            <th>Trạng Thái Trước Sửa</th>
+                            <th class="text-end">Còn Phải Thu Lúc Sửa</th>
+                            <th>Lý Do Điều Chỉnh</th>
+                            <th class="pe-3">Người Sửa (Vai Trò)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if detail.due_date_history %}
+                        {% for dh in detail.due_date_history %}
+                        <tr>
+                            <td class="ps-3 small">{{ dh.created_at_display }}</td>
+                            <td class="small fw-bold">{{ dh.previous_due_date_display }} → {{ dh.new_due_date_display }}</td>
+                            <td>
+                                {% if dh.was_overdue_before %}
+                                <span class="badge bg-danger rounded-0">Đã quá hạn trước khi sửa</span>
+                                {% else %}
+                                <span class="badge bg-secondary rounded-0">Chưa quá hạn</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end small fw-semibold">{{ "{:,}".format(dh.remaining_amount_snapshot_vnd).replace(",", ".") }} VND</td>
+                            <td class="small">{{ dh.reason }}</td>
+                            <td class="small pe-3">{{ dh.updated_by_username }} ({{ dh.updated_by_role }})</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-3 text-muted small">
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có thay đổi ngày đến hạn thanh toán nào cho đơn này.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if detail.can_update_due_date %}
+            <form method="post" action="/finance/receivables/{{ detail.order_code }}/due-date" class="row g-3 border-top pt-3">
+                <input type="hidden" name="version" value="{{ due_date_form_data.get('version', detail.version) }}">
+                <input type="hidden" name="idempotency_key" value="{{ due_date_form_data.get('idempotency_key', '') }}">
+                <div class="col-12">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-pencil-square me-1 text-primary"></i> Cập Nhật Ngày Đến Hạn Thanh Toán (Chỉ SAL / FIN)</h2>
+                    <div class="small text-muted">Không sửa lịch vận hành và giữ nguyên dấu vết đơn đã từng quá hạn trước đó.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="upd_due_date">
+                        Ngày Đến Hạn Mới <span class="text-danger">*</span>
+                    </label>
+                    <input type="date" class="form-control form-control-sm rounded-0" id="upd_due_date" name="payment_due_date" value="{{ due_date_form_data.get('payment_due_date', '') }}" required>
+                    <div class="form-text text-muted small">Định dạng YYYY-MM-DD (giờ Việt Nam).</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="upd_due_reason">
+                        Lý Do Điều Chỉnh Ngày Đến Hạn <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" maxlength="500" class="form-control form-control-sm rounded-0" id="upd_due_reason" name="reason" value="{{ due_date_form_data.get('reason', '') }}" placeholder="Ghi rõ lý do thỏa thuận gia hạn với khách hàng..." required>
+                    <div class="form-text text-muted small">Từ 3 đến 500 ký tự, không chứa thẻ HTML/script (NFR-12).</div>
+                </div>
+                <div class="col-md-3 d-flex align-items-end justify-content-end">
+                    <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold w-100">
+                        <i class="bi bi-calendar-check me-1"></i> Cập Nhật Hạn Thanh Toán
+                    </button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Audit Trail -->
+    <div class="card border rounded-0 shadow-sm">
+        <div class="card-header bg-light rounded-0 fw-bold">
+            <i class="bi bi-clock-history me-1"></i> Nhật Ký Kiểm Toán Đơn &amp; Tài Chính (BR-17)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Thời Điểm</th>
+                        <th>Hành Động</th>
+                        <th>Trạng Thái</th>
+                        <th>Người Thực Hiện</th>
+                        <th>Nội Dung</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.audit_logs %}
+                    {% for log in detail.audit_logs %}
+                    <tr>
+                        <td class="ps-3 small">{{ log.created_at_display }}</td>
+                        <td class="small fw-bold">{{ log.action }}</td>
+                        <td class="small">{{ log.previous_status or '-' }} → {{ log.new_status }}</td>
+                        <td class="small">{{ log.actor_username }}</td>
+                        <td class="small">{{ log.change_summary or log.reason or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-3 text-muted small">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có bản ghi kiểm toán.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const methodEl = document.getElementById("pay_method");
+    const refEl = document.getElementById("pay_ref");
+    const starEl = document.getElementById("pay_ref_star");
+    if (methodEl && refEl && starEl) {
+        function syncRefRequired() {
+            const isBank = methodEl.value === "BANK_TRANSFER";
+            if (isBank) {
+                refEl.setAttribute("required", "required");
+                starEl.classList.remove("d-none");
+            } else {
+                refEl.removeAttribute("required");
+                starEl.classList.add("d-none");
+            }
+        }
+        methodEl.addEventListener("change", syncRefRequired);
+        syncRefRequired();
+    }
+
+    const revPanel = document.getElementById("pay_reverse_panel");
+    const revForm = document.getElementById("pay_reverse_form");
+    const revTarget = document.getElementById("rev_target_code");
+    const revReason = document.getElementById("rev_reason");
+    const revCancel = document.getElementById("pay_reverse_cancel");
+    if (revPanel && revForm && revTarget) {
+        document.querySelectorAll(".js-open-reverse").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                const txCode = btn.getAttribute("data-reverse-tx");
+                const amt = btn.getAttribute("data-reverse-amount");
+                revForm.setAttribute("action", "/finance/payments/" + txCode + "/reverse");
+                revTarget.textContent = txCode + " (" + amt + " VND)";
+                revPanel.classList.remove("d-none");
+                if (revReason) revReason.focus();
+            });
+        });
+        if (revCancel) {
+            revCancel.addEventListener("click", function () {
+                revPanel.classList.add("d-none");
+            });
+        }
+    }
+});
+</script>
+{% endblock %}

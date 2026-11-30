@@ -1,0 +1,42 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">KHO TRUNG CHUYỂN NGẮN HẠN</span>
+        <h1 class="h2 fw-bold mb-2">{{ page.title }}</h1>
+        {% if page.summary %}
+        <p class="text-muted mb-3">{{ page.summary }}</p>
+        {% endif %}
+        <div class="public-card p-4 mb-4">
+            {{ page.body_html | safe }}
+        </div>
+    </div>
+
+    {% set specs = page.metadata.get("warehouse_specs", []) %}
+    {% if specs %}
+    <div class="row g-3 mb-4">
+        {% for s in specs %}
+        <div class="col-md-6 gsap-reveal">
+            <div class="public-card p-3 h-100">
+                <div class="overline text-muted mb-1">{{ s.label }}</div>
+                <div class="fw-semibold text-dark">{{ s.value }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if page.reference_price_note %}
+    <div class="public-price-note small mb-4">
+        <strong>{{ page.reference_price_note }}</strong> — {{ page.price_disclaimer }}
+    </div>
+    {% endif %}
+
+    <a href="/requests/new?service=WAREHOUSE" class="btn btn-primary">
+        <i class="bi bi-boxes me-1"></i> Gửi Yêu Cầu Lưu Kho
+    </a>
+</div>
+{% endblock %}

@@ -1,59 +1,84 @@
-from fastapi import APIRouter, Request, Depends
+from datetime import date
+from typing import Optional
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
+
 from src.core.database import get_db
+from src.core.exceptions import BusinessRuleViolationError, EntityNotFoundError
+from src.core.security import PermissionDeniedError, apply_no_cache_headers, get_current_user
 from src.core.templates import templates
-from src.core.security import get_current_user
+from src.repositories.dashboard_repo import DashboardRepository
 from src.schemas.auth import UserSession
-from src.models.truck import Truck, TruckStatus
-from src.models.driver import Driver, DriverStatus
-from src.models.booking import ResourceBooking, BookingStatus
+from src.services.dashboard_service import DashboardService
 
 router = APIRouter(tags=["Dashboard Web"])
 
 
 @router.get("/dashboard", response_class=HTMLResponse)
-@router.get("/", response_class=HTMLResponse)
 def dashboard_view(
     request: Request,
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    drilldown: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: UserSession = Depends(get_current_user),
 ):
-    # Truck metrics
-    total_trucks = db.query(Truck).count()
-    active_trucks = db.query(Truck).filter(Truck.status == TruckStatus.ACTIVE.value).count()
-    maintenance_trucks = db.query(Truck).filter(Truck.status == TruckStatus.MAINTENANCE.value).count()
-    inactive_trucks = db.query(Truck).filter(Truck.status == TruckStatus.INACTIVE.value).count()
+    svc = DashboardService(db)
+    error_message: Optional[str] = None
+    parsed_from: Optional[date] = None
+    parsed_to: Optional[date] = None
+    http_status = status.HTTP_200_OK
 
-    # Driver metrics
-    total_drivers = db.query(Driver).count()
-    active_drivers = db.query(Driver).filter(Driver.status == DriverStatus.ACTIVE.value).count()
-    inactive_drivers = db.query(Driver).filter(Driver.status == DriverStatus.INACTIVE.value).count()
+    try:
+        if from_date and from_date.strip():
+            parsed_from = date.fromisoformat(from_date.strip())
+        if to_date and to_date.strip():
+            parsed_to = date.fromisoformat(to_date.strip())
+        summary = svc.get_summary(current_user=current_user, from_date=parsed_from, to_date=parsed_to)
+    except (ValueError, BusinessRuleViolationError) as exc:
+        error_message = getattr(exc, "message", "Định dạng ngày lọc không hợp lệ (YYYY-MM-DD).")
+        summary = svc.get_summary(current_user=current_user)
+        http_status = status.HTTP_400_BAD_REQUEST
 
-    # Booking metrics
-    active_bookings = db.query(ResourceBooking).filter(
-        ResourceBooking.status.in_([BookingStatus.CONFIRMED.value, BookingStatus.IN_PROGRESS.value])
-    ).count()
+    drilldown_items = []
+    if drilldown and drilldown.strip():
+        try:
+            drilldown_items = svc.get_drilldown(metric_key=drilldown.strip(), current_user=current_user)
+        except (PermissionDeniedError, EntityNotFoundError) as exc:
+            error_message = getattr(exc, "message", str(exc))
+            http_status = status.HTTP_403_FORBIDDEN if isinstance(exc, PermissionDeniedError) else status.HTTP_404_NOT_FOUND
 
-    # Recent items
-    recent_trucks = db.query(Truck).order_by(Truck.id.desc()).limit(5).all()
-    recent_drivers = db.query(Driver).order_by(Driver.id.desc()).limit(5).all()
+    fleet = summary.fleet
+    recent_trucks, recent_drivers = ([], [])
+    if fleet is not None:
+        recent_trucks, recent_drivers = DashboardRepository(db).get_recent_trucks_and_drivers()
 
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request=request,
         name="dashboard/index.html",
         context={
             "active_tab": "dashboard",
             "current_user": current_user,
-            "total_trucks": total_trucks,
-            "active_trucks": active_trucks,
-            "maintenance_trucks": maintenance_trucks,
-            "inactive_trucks": inactive_trucks,
-            "total_drivers": total_drivers,
-            "active_drivers": active_drivers,
-            "inactive_drivers": inactive_drivers,
-            "active_bookings": active_bookings,
+            "summary": summary,
+            "from_date": from_date or "",
+            "to_date": to_date or "",
+            "drilldown_key": drilldown or "",
+            "drilldown_items": drilldown_items,
+            "error_message": error_message,
+            # Legacy fleet vars kept for backward compatibility (0/empty if outside role)
+            "total_trucks": fleet.total_trucks if fleet else 0,
+            "active_trucks": fleet.active_trucks if fleet else 0,
+            "maintenance_trucks": fleet.maintenance_trucks if fleet else 0,
+            "inactive_trucks": fleet.inactive_trucks if fleet else 0,
+            "total_drivers": fleet.total_drivers if fleet else 0,
+            "active_drivers": fleet.active_drivers if fleet else 0,
+            "inactive_drivers": fleet.inactive_drivers if fleet else 0,
+            "active_bookings": fleet.active_bookings if fleet else 0,
             "recent_trucks": recent_trucks,
             "recent_drivers": recent_drivers,
         },
+        status_code=http_status,
     )
+    apply_no_cache_headers(response)
+    return response

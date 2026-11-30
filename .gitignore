@@ -17,4 +17,12 @@ build/
 .vscode/
 src/static/uploads/evidence/*
 !src/static/uploads/evidence/.gitkeep
+storage/quote_feedback/*
+!storage/quote_feedback/.gitkeep
+storage/warehouse_evidence/*
+!storage/warehouse_evidence/.gitkeep
+storage/payment_evidence/*
+!storage/payment_evidence/.gitkeep
+graphify-out/
+
 

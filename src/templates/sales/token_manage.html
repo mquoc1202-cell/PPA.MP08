@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Quản Lý Token Tra Cứu (SAL) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">NFR-03 • KIỂM SOÁT TRUY CẬP KHÁCH HÀNG</span>
+            <h1 class="h3 fw-bold mb-0">Quản Lý Token Tra Cứu Yêu Cầu</h1>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    {% if success_message %}
+    <div class="alert alert-success border mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+    </div>
+    {% endif %}
+
+    {% if new_lookup_token %}
+    <div class="card border-primary mb-4 shadow-sm">
+        <div class="card-body p-4 bg-light">
+            <div class="overline text-primary mb-2">
+                <i class="bi bi-key-fill me-1"></i> TOKEN TRA CỨU MỚI (CHỈ HIỂN THỊ MỘT LẦN CHO SAL)
+            </div>
+            <code class="d-block bg-white border p-3 fw-bold text-dark text-break mb-2">{{ new_lookup_token }}</code>
+            <div class="small text-muted">
+                Vui lòng gửi trực tiếp token mới này cho khách hàng đã được xác minh thủ công. Token cũ đã bị vô hiệu hóa ngay lập tức.
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card border mb-4 shadow-sm">
+        <div class="card-body p-4">
+            <form method="get" action="/sales/requests/token" class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label" for="request_code">Mã yêu cầu dịch vụ <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="request_code" name="request_code" placeholder="Ví dụ: REQ-20261127-A1B2C3" value="{{ request_code_query }}" required>
+                    <div class="form-text text-muted">Nhập mã yêu cầu của khách đã xác minh thủ công.</div>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-1"></i> Tra Cứu Token
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if summary %}
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border shadow-sm h-100">
+                <div class="card-header bg-light fw-bold">Hồ Sơ &amp; Trạng Thái Token</div>
+                <div class="card-body p-4">
+                    <div class="mb-2"><span class="text-muted small">Mã yêu cầu:</span> <strong class="text-primary">{{ summary.request_code }}</strong></div>
+                    <div class="mb-2"><span class="text-muted small">Khách hàng:</span> <strong>{{ summary.customer_name }}</strong></div>
+                    <div class="mb-2"><span class="text-muted small">Dịch vụ / Trạng thái đơn:</span> {{ summary.service_type }} • <span class="badge bg-info text-dark">{{ summary.request_status }}</span></div>
+                    <div class="mb-3">
+                        <span class="text-muted small">Trạng thái token:</span>
+                        {% if summary.active_token_status == 'ACTIVE' %}
+                        <span class="badge bg-success">ACTIVE</span>
+                        {% elif summary.active_token_status == 'REVOKED' %}
+                        <span class="badge bg-danger">REVOKED</span>
+                        {% else %}
+                        <span class="badge bg-secondary">NONE</span>
+                        {% endif %}
+                    </div>
+                    <div class="small text-muted mb-3">
+                        <div>Cấp gần nhất: {{ summary.last_issued_at_display or "Chưa có" }}</div>
+                        <div>Thu hồi gần nhất: {{ summary.last_revoked_at_display or "—" }}</div>
+                    </div>
+
+                    <hr>
+                    <form method="post" action="/sales/requests/{{ summary.request_code }}/token/reissue" class="mb-3">
+                        <label class="form-label" for="reissue_reason">Lý do xác minh thủ công để cấp lại <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm mb-2" id="reissue_reason" name="reason" rows="2" maxlength="500" placeholder="Ví dụ: Đã gọi xác minh SĐT & tên người liên hệ, khách báo mất token" required></textarea>
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-arrow-repeat me-1"></i> Thu Hồi Token Cũ &amp; Cấp Token Mới
+                        </button>
+                    </form>
+
+                    {% if summary.active_token_status == 'ACTIVE' %}
+                    <form method="post" action="/sales/requests/{{ summary.request_code }}/token/revoke">
+                        <label class="form-label" for="revoke_reason">Lý do thu hồi token <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm mb-2" id="revoke_reason" name="reason" maxlength="500" placeholder="Ví dụ: Nghi ngờ lộ token công khai" required>
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="bi bi-shield-x me-1"></i> Chỉ Thu Hồi Token Hiện Tại
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border shadow-sm h-100">
+                <div class="card-header bg-light fw-bold">Nhật Ký Kiểm Toán Token (BR-17)</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Thời Gian</th>
+                                <th>Hành Động</th>
+                                <th>Người Thực Hiện</th>
+                                <th>Lý Do</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if summary.audit_logs %}
+                            {% for log in summary.audit_logs %}
+                            <tr>
+                                <td class="small">{{ log.created_at_display }}</td>
+                                <td>
+                                    <span class="badge {% if log.action == 'ISSUED' %}bg-primary{% elif log.action == 'REISSUED' %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ log.action }}</span>
+                                </td>
+                                <td class="fw-semibold small">{{ log.actor_username }}</td>
+                                <td class="small text-muted">{{ log.reason or "—" }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center py-4 text-muted">
+                                    <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có lịch sử kiểm toán token.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

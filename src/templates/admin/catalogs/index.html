@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Danh Mục Dùng Chung (ADM-03) - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="overline text-primary mb-1">ADM-03 • QUẢN TRỊ DANH MỤC DÙNG CHUNG • BR-16 / BR-17</div>
+        <h1 class="h4 fw-bold mb-0">DANH MỤC DÙNG CHUNG &amp; CẤU HÌNH KHO</h1>
+    </div>
+</div>
+
+{% if success_message %}
+<div class="alert alert-success border mb-3">
+    <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+</div>
+{% endif %}
+{% if error_message %}
+<div class="alert alert-danger border mb-3">
+    <i class="bi bi-x-circle-fill me-2"></i>{{ error_message }}
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <!-- Form thêm mới danh mục -->
+    <div class="col-lg-5">
+        <div class="card border shadow-sm h-100">
+            <div class="card-header bg-white border-bottom p-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-plus-square me-2 text-primary"></i>THÊM MỤC DANH MỤC MỚI</h2>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="/admin/catalogs/create">
+                    <div class="mb-3">
+                        <label class="form-label">Nhóm danh mục <span class="text-danger">*</span></label>
+                        <select name="category" class="form-select">
+                            {% for cat in editable_categories %}
+                            <option value="{{ cat }}" {% if form_data.category == cat %}selected{% endif %}>{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text text-muted">Loại dịch vụ (SERVICE_TYPE) là 3 dịch vụ cố định, không thêm/tắt.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mã danh mục <span class="text-danger">*</span></label>
+                        <input type="text" name="code" value="{{ form_data.code }}" class="form-control" required maxlength="30" placeholder="Ví dụ: XE_10T hoặc PALLET">
+                        <div class="form-text text-muted">Mã duy nhất, viết hoa, không dấu cách; không thể sửa sau khi tạo.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tên hiển thị <span class="text-danger">*</span></label>
+                        <input type="text" name="name" value="{{ form_data.name }}" class="form-control" required maxlength="200">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Mô tả</label>
+                        <input type="text" name="description" value="{{ form_data.description }}" class="form-control" maxlength="500">
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Thêm Danh Mục
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông tin kho trung chuyển & liên hệ dùng chung -->
+    <div class="col-lg-7">
+        <div class="card border shadow-sm h-100">
+            <div class="card-header bg-white border-bottom p-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-building-gear me-2 text-primary"></i>THÔNG TIN KHO TRUNG CHUYỂN &amp; LIÊN HỆ ({{ facility.facility_code }})</h2>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="/admin/catalogs/facility">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Tên kho / đơn vị <span class="text-danger">*</span></label>
+                            <input type="text" name="facility_name" value="{{ facility.facility_name }}" class="form-control" required maxlength="200">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Điện thoại liên hệ <span class="text-danger">*</span></label>
+                            <input type="text" name="contact_phone" value="{{ facility.contact_phone }}" class="form-control" required maxlength="20">
+                            <div class="form-text text-muted">Cho phép dấu + đầu và 8–15 chữ số.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Địa chỉ kho <span class="text-danger">*</span></label>
+                            <input type="text" name="address" value="{{ facility.address }}" class="form-control" required maxlength="300">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Email liên hệ</label>
+                            <input type="email" name="contact_email" value="{{ facility.contact_email or '' }}" class="form-control" maxlength="120">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Ghi chú vận hành</label>
+                            <input type="text" name="notes" value="{{ facility.notes or '' }}" class="form-control" maxlength="1000">
+                        </div>
+                    </div>
+                    <div class="mt-3 text-end">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-save me-1"></i> Lưu Thông Tin Kho
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bộ lọc & Bảng danh mục -->
+<div class="card border shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-list-ul me-2 text-primary"></i>DANH SÁCH DANH MỤC DÙNG CHUNG</h2>
+        <form method="get" action="/admin/catalogs" class="d-flex flex-wrap gap-2">
+            <select name="category" class="form-select form-select-sm" style="width: auto;">
+                <option value="">-- Tất cả nhóm --</option>
+                {% for cat in valid_categories %}
+                <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-select form-select-sm" style="width: auto;">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="ACTIVE" {% if selected_status == 'ACTIVE' %}selected{% endif %}>ACTIVE</option>
+                <option value="INACTIVE" {% if selected_status == 'INACTIVE' %}selected{% endif %}>INACTIVE</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">Lọc</button>
+            <a href="/admin/catalogs" class="btn btn-sm btn-outline-secondary">Xóa</a>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Nhóm</th>
+                    <th>Mã</th>
+                    <th>Tên hiển thị</th>
+                    <th>Mô tả</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end pe-3">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if items %}
+                    {% for item in items %}
+                    <tr>
+                        <td class="ps-3 fw-bold">{{ item.category }}</td>
+                        <td><code>{{ item.code }}</code></td>
+                        <td class="fw-semibold">{{ item.name }}</td>
+                        <td class="small text-muted">{{ item.description or '-' }}</td>
+                        <td>
+                            {% if item.status == 'ACTIVE' %}
+                            <span class="badge bg-success">ACTIVE</span>
+                            {% else %}
+                            <span class="badge bg-secondary">INACTIVE</span>
+                            {% endif %}
+                            {% if item.is_system_locked %}
+                            <span class="badge bg-dark ms-1">CỐ ĐỊNH</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            {% if not item.is_system_locked %}
+                            <form method="post" action="/admin/catalogs/{{ item.id }}/edit" class="d-inline-flex gap-1 align-items-center me-1">
+                                <input type="hidden" name="expected_updated_at" value="{{ item.updated_at.isoformat() }}">
+                                <input type="text" name="name" value="{{ item.name }}" class="form-control form-control-sm" style="width: 150px;" required>
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Sửa</button>
+                            </form>
+                            {% if item.status == 'ACTIVE' %}
+                            <form method="post" action="/admin/catalogs/{{ item.id }}/status" class="d-inline-flex gap-1 align-items-center">
+                                <input type="hidden" name="status" value="INACTIVE">
+                                <input type="hidden" name="expected_updated_at" value="{{ item.updated_at.isoformat() }}">
+                                <input type="text" name="reason" class="form-control form-control-sm" style="width: 120px;" placeholder="Lý do ngừng..." required>
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Ngừng dùng</button>
+                            </form>
+                            {% else %}
+                            <form method="post" action="/admin/catalogs/{{ item.id }}/status" class="d-inline">
+                                <input type="hidden" name="status" value="ACTIVE">
+                                <input type="hidden" name="reason" value="Kích hoạt lại danh mục">
+                                <input type="hidden" name="expected_updated_at" value="{{ item.updated_at.isoformat() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Kích hoạt</button>
+                            </form>
+                            {% endif %}
+                            {% else %}
+                            <span class="text-muted small">Khóa hệ thống (UAT)</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có dữ liệu nào trong danh mục hoặc không khớp bộ lọc.
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Audit BR-17 -->
+<div class="card border shadow-sm">
+    <div class="card-header bg-white border-bottom p-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>NHẬT KÝ THAY ĐỔI DANH MỤC (BR-17)</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Thời gian (UTC)</th>
+                    <th>Hành động</th>
+                    <th>Đối tượng</th>
+                    <th>Người thực hiện</th>
+                    <th>Trước</th>
+                    <th>Sau</th>
+                    <th class="pe-3">Lý do</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if audit_logs %}
+                    {% for log in audit_logs %}
+                    <tr>
+                        <td class="ps-3 small text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td><span class="badge bg-secondary">{{ log.action }}</span></td>
+                        <td class="small"><code>{{ log.target_code }}</code></td>
+                        <td class="fw-semibold">{{ log.actor_username or 'Hệ thống' }}</td>
+                        <td class="small"><code>{{ log.before_value or '-' }}</code></td>
+                        <td class="small"><code>{{ log.after_value or '-' }}</code></td>
+                        <td class="pe-3 small">{{ log.reason or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có bản ghi kiểm toán nào.
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

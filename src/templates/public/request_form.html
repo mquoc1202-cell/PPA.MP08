@@ -1,0 +1,337 @@
+{% extends "public_base.html" %}
+
+{% block title %}Gửi Yêu Cầu Dịch Vụ - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-4 py-lg-5">
+    <div class="row g-4">
+        <div class="col-lg-8 gsap-reveal">
+            <div class="public-card p-4 p-lg-5">
+                <span class="overline text-primary d-block mb-1">TIẾP NHẬN NHU CẦU TRỰC TUYẾN (PUB-02)</span>
+                <h1 class="h3 fw-bold mb-2">Gửi Yêu Cầu Dịch Vụ</h1>
+                <p class="small text-muted mb-4">
+                    Khách hàng không cần tạo tài khoản. Vui lòng mô tả nhu cầu bên dưới để bộ phận Kinh doanh tiếp nhận và liên hệ tư vấn báo giá (VND).
+                </p>
+
+                {% if global_error %}
+                <div class="alert alert-danger border mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ global_error }}
+                </div>
+                {% endif %}
+
+                {% if field_errors %}
+                <div class="alert alert-danger border mb-4 small" role="alert">
+                    <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Vui lòng kiểm tra lại các thông tin bên dưới:</div>
+                    <ul class="mb-0 ps-3">
+                        {% for k, msg in field_errors.items() %}
+                        <li>{{ msg }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <form method="post" action="/requests/new" id="publicRequestForm" novalidate>
+                    <input type="hidden" name="submission_key" value="{{ form_data.get('submission_key', '') }}">
+
+                    <div class="mb-4">
+                        <label class="form-label" for="service_type">Loại dịch vụ <span class="text-danger">*</span></label>
+                        <select class="form-select {% if field_errors.get('service_type') %}is-invalid{% endif %}" id="service_type" name="service_type" required>
+                            <option value="FREIGHT" {% if form_data.get('service_type') == 'FREIGHT' %}selected{% endif %}>Vận tải hàng hóa nội địa (1 điểm lấy – 1 điểm giao)</option>
+                            <option value="RENTAL" {% if form_data.get('service_type') == 'RENTAL' %}selected{% endif %}>Cho thuê xe tải không kèm tài xế</option>
+                            <option value="WAREHOUSE" {% if form_data.get('service_type') == 'WAREHOUSE' %}selected{% endif %}>Kho lưu ngắn hạn &amp; trung chuyển</option>
+                        </select>
+                        {% if field_errors.get('service_type') %}
+                        <div class="invalid-feedback">{{ field_errors.get('service_type') }}</div>
+                        {% endif %}
+                        <div class="form-text text-muted">Mỗi yêu cầu tương ứng với một loại dịch vụ chính (BR-02).</div>
+                    </div>
+
+                    <h2 class="h6 fw-bold border-bottom pb-2 mb-3">1. Thông Tin Liên Hệ Chung</h2>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label" for="customer_name">Tên khách hàng / Tổ chức <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control {% if field_errors.get('customer_name') %}is-invalid{% endif %}" id="customer_name" name="customer_name" maxlength="200" value="{{ form_data.get('customer_name', '') }}" required>
+                            {% if field_errors.get('customer_name') %}
+                            <div class="invalid-feedback">{{ field_errors.get('customer_name') }}</div>
+                            {% endif %}
+                            <div class="form-text text-muted">1–200 ký tự.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="contact_name">Người liên hệ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control {% if field_errors.get('contact_name') %}is-invalid{% endif %}" id="contact_name" name="contact_name" maxlength="200" value="{{ form_data.get('contact_name', '') }}" required>
+                            {% if field_errors.get('contact_name') %}
+                            <div class="invalid-feedback">{{ field_errors.get('contact_name') }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="phone">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                            <input type="tel" class="form-control {% if field_errors.get('phone') %}is-invalid{% endif %}" id="phone" name="phone" maxlength="30" placeholder="Ví dụ: 0912345678 hoặc +84912345678" value="{{ form_data.get('phone', '') }}" required>
+                            {% if field_errors.get('phone') %}
+                            <div class="invalid-feedback">{{ field_errors.get('phone') }}</div>
+                            {% endif %}
+                            <div class="form-text text-muted">Cho phép dấu + ở đầu và 8–15 chữ số.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="email">Email (tùy chọn)</label>
+                            <input type="email" class="form-control {% if field_errors.get('email') %}is-invalid{% endif %}" id="email" name="email" maxlength="200" placeholder="ten@congty.vn" value="{{ form_data.get('email', '') }}">
+                            {% if field_errors.get('email') %}
+                            <div class="invalid-feedback">{{ field_errors.get('email') }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="notes">Ghi chú bổ sung</label>
+                            <textarea class="form-control {% if field_errors.get('notes') %}is-invalid{% endif %}" id="notes" name="notes" rows="2" maxlength="2000">{{ form_data.get('notes', '') }}</textarea>
+                            {% if field_errors.get('notes') %}
+                            <div class="invalid-feedback">{{ field_errors.get('notes') }}</div>
+                            {% endif %}
+                            <div class="form-text text-muted">Tối đa 2.000 ký tự.</div>
+                        </div>
+                    </div>
+
+                    <h2 class="h6 fw-bold border-bottom pb-2 mb-3">2. Chi Tiết Nhu Cầu Theo Dịch Vụ</h2>
+
+                    <!-- FREIGHT SECTION -->
+                    <div id="section-FREIGHT" class="service-section mb-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="pickup_location">Điểm lấy hàng <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('pickup_location') %}is-invalid{% endif %}" id="pickup_location" name="pickup_location" maxlength="200" value="{{ form_data.get('pickup_location', '') }}">
+                                {% if field_errors.get('pickup_location') %}<div class="invalid-feedback">{{ field_errors.get('pickup_location') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="dropoff_location">Điểm giao hàng <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('dropoff_location') %}is-invalid{% endif %}" id="dropoff_location" name="dropoff_location" maxlength="200" value="{{ form_data.get('dropoff_location', '') }}">
+                                {% if field_errors.get('dropoff_location') %}<div class="invalid-feedback">{{ field_errors.get('dropoff_location') }}</div>{% endif %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="freight_cargo_description">Tên / mô tả hàng hóa <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('cargo_description') %}is-invalid{% endif %}" id="freight_cargo_description" name="freight_cargo_description" maxlength="500" value="{{ form_data.get('freight_cargo_description', '') }}">
+                                {% if field_errors.get('cargo_description') %}<div class="invalid-feedback">{{ field_errors.get('cargo_description') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="freight_estimated_weight_kg">Khối lượng ước tính (kg) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.1" min="0.1" class="form-control {% if field_errors.get('estimated_weight_kg') %}is-invalid{% endif %}" id="freight_estimated_weight_kg" name="freight_estimated_weight_kg" value="{{ form_data.get('freight_estimated_weight_kg', '') }}">
+                                {% if field_errors.get('estimated_weight_kg') %}<div class="invalid-feedback">{{ field_errors.get('estimated_weight_kg') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="expected_pickup_time">Thời gian lấy hàng dự kiến <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control {% if field_errors.get('expected_pickup_time') %}is-invalid{% endif %}" id="expected_pickup_time" name="expected_pickup_time" value="{{ form_data.get('expected_pickup_time', '') }}">
+                                {% if field_errors.get('expected_pickup_time') %}<div class="invalid-feedback">{{ field_errors.get('expected_pickup_time') }}</div>{% endif %}
+                                <div class="form-text text-muted">Múi giờ Asia/Ho_Chi_Minh, từ hiện tại trở đi.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="estimated_volume">Thể tích ước tính (tùy chọn)</label>
+                                <input type="text" class="form-control {% if field_errors.get('estimated_volume') %}is-invalid{% endif %}" id="estimated_volume" name="estimated_volume" maxlength="100" placeholder="Ví dụ: 12 m3" value="{{ form_data.get('estimated_volume', '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="preservation_notes">Yêu cầu bảo quản (tùy chọn)</label>
+                                <input type="text" class="form-control {% if field_errors.get('preservation_notes') %}is-invalid{% endif %}" id="preservation_notes" name="preservation_notes" maxlength="500" placeholder="Ví dụ: Che mưa, tránh va đập" value="{{ form_data.get('preservation_notes', '') }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RENTAL SECTION -->
+                    <div id="section-RENTAL" class="service-section mb-4 d-none">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label" for="desired_vehicle_type">Loại xe / tải trọng mong muốn <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('desired_vehicle_type') %}is-invalid{% endif %}" id="desired_vehicle_type" name="desired_vehicle_type" maxlength="200" placeholder="Ví dụ: Xe tải thùng kín 5T" value="{{ form_data.get('desired_vehicle_type', '') }}">
+                                {% if field_errors.get('desired_vehicle_type') %}<div class="invalid-feedback">{{ field_errors.get('desired_vehicle_type') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="expected_start_time">Thời gian bắt đầu dự kiến <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control {% if field_errors.get('expected_start_time') %}is-invalid{% endif %}" id="expected_start_time" name="expected_start_time" value="{{ form_data.get('expected_start_time', '') }}">
+                                {% if field_errors.get('expected_start_time') %}<div class="invalid-feedback">{{ field_errors.get('expected_start_time') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="expected_end_time">Thời gian kết thúc dự kiến <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control {% if field_errors.get('expected_end_time') %}is-invalid{% endif %}" id="expected_end_time" name="expected_end_time" value="{{ form_data.get('expected_end_time', '') }}">
+                                {% if field_errors.get('expected_end_time') %}<div class="invalid-feedback">{{ field_errors.get('expected_end_time') }}</div>{% endif %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="rental_purpose">Mục đích sử dụng <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('rental_purpose') %}is-invalid{% endif %}" id="rental_purpose" name="rental_purpose" maxlength="500" placeholder="Ví dụ: Chuyển hàng phân phối nội thành" value="{{ form_data.get('rental_purpose', '') }}">
+                                {% if field_errors.get('rental_purpose') %}<div class="invalid-feedback">{{ field_errors.get('rental_purpose') }}</div>{% endif %}
+                                <div class="form-text text-muted">Lưu ý: Thuê xe không kèm tài xế.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- WAREHOUSE SECTION -->
+                    <div id="section-WAREHOUSE" class="service-section mb-4 d-none">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                                <label class="form-label" for="wh_cargo_description">Tên / mô tả hàng hóa <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control {% if field_errors.get('cargo_description') %}is-invalid{% endif %}" id="wh_cargo_description" name="wh_cargo_description" maxlength="500" value="{{ form_data.get('wh_cargo_description', '') }}">
+                                {% if field_errors.get('cargo_description') %}<div class="invalid-feedback">{{ field_errors.get('cargo_description') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="wh_estimated_weight_kg">Khối lượng (kg, tùy chọn)</label>
+                                <input type="number" step="0.1" min="0.1" class="form-control {% if field_errors.get('estimated_weight_kg') %}is-invalid{% endif %}" id="wh_estimated_weight_kg" name="wh_estimated_weight_kg" value="{{ form_data.get('wh_estimated_weight_kg', '') }}">
+                                {% if field_errors.get('estimated_weight_kg') %}<div class="invalid-feedback">{{ field_errors.get('estimated_weight_kg') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="expected_inbound_time">Thời gian nhập kho dự kiến <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control {% if field_errors.get('expected_inbound_time') %}is-invalid{% endif %}" id="expected_inbound_time" name="expected_inbound_time" value="{{ form_data.get('expected_inbound_time', '') }}">
+                                {% if field_errors.get('expected_inbound_time') %}<div class="invalid-feedback">{{ field_errors.get('expected_inbound_time') }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="expected_outbound_time">Thời gian xuất kho dự kiến <span class="text-danger">*</span></label>
+                                <input type="datetime-local" class="form-control {% if field_errors.get('expected_outbound_time') %}is-invalid{% endif %}" id="expected_outbound_time" name="expected_outbound_time" value="{{ form_data.get('expected_outbound_time', '') }}">
+                                {% if field_errors.get('expected_outbound_time') %}<div class="invalid-feedback">{{ field_errors.get('expected_outbound_time') }}</div>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">Dòng hàng dự kiến (tối thiểu 1 dòng, BR-10) <span class="text-danger">*</span></label>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="addLotLineBtn">
+                                <i class="bi bi-plus-lg me-1"></i> Thêm Dòng
+                            </button>
+                        </div>
+                        {% if field_errors.get('lot_lines') %}
+                        <div class="text-danger small mb-2">{{ field_errors.get('lot_lines') }}</div>
+                        {% endif %}
+                        <div id="lotLinesContainer" class="d-grid gap-2">
+                            {% for line in lot_lines %}
+                            <div class="row g-2 align-items-center lot-line-row border p-2 bg-light">
+                                <div class="col-12 col-sm-5">
+                                    <input type="text" class="form-control form-control-sm" name="lot_desc" placeholder="Mô tả dòng hàng (tùy chọn)" maxlength="200" value="{{ line.get('item_description', '') }}">
+                                </div>
+                                <div class="col-6 col-sm-3">
+                                    <input type="text" class="form-control form-control-sm" name="lot_unit" placeholder="Đơn vị (KIỆN/THÙNG/PALLET)" maxlength="30" value="{{ line.get('counting_unit', 'KIỆN') }}">
+                                </div>
+                                <div class="col-4 col-sm-3">
+                                    <input type="number" min="1" step="1" class="form-control form-control-sm" name="lot_qty" placeholder="SL > 0" value="{{ line.get('quantity', 1) }}">
+                                </div>
+                                <div class="col-2 col-sm-1 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-lot-btn" title="Xóa dòng">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="form-text text-muted mt-1">Mỗi dòng dùng một đơn vị đếm cố định và số lượng nguyên dương; không quy đổi chéo đơn vị.</div>
+                    </div>
+
+                    <!-- DATA USAGE CONSENT (POL-COM-001) -->
+                    <div class="bg-light border p-3 mb-4">
+                        <div class="overline text-primary mb-1">THÔNG TIN SỬ DỤNG DỮ LIỆU LIÊN HỆ (POL-COM-001)</div>
+                        <p class="small text-muted mb-2">
+                            Thông tin liên hệ và nhu cầu quý khách cung cấp chỉ được sử dụng để bộ phận <strong>Kinh doanh (SAL)</strong> và <strong>Điều phối / Kho</strong> liên hệ tư vấn, lập báo giá và xử lý hồ sơ theo yêu cầu. Chúng tôi không chia sẻ dữ liệu ra bên ngoài.
+                        </p>
+                        <div class="form-check">
+                            <input class="form-check-input {% if field_errors.get('consent_accepted') %}is-invalid{% endif %}" type="checkbox" value="true" id="consent_accepted" name="consent_accepted" {% if form_data.get('consent_accepted') %}checked{% endif %} required>
+                            <label class="form-check-label small fw-semibold" for="consent_accepted">
+                                Tôi đã đọc và đồng ý cho công ty sử dụng thông tin liên hệ trên cho mục đích tư vấn dịch vụ. <span class="text-danger">*</span>
+                            </label>
+                            {% if field_errors.get('consent_accepted') %}
+                            <div class="invalid-feedback d-block">{{ field_errors.get('consent_accepted') }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold" id="submitRequestBtn">
+                            <i class="bi bi-send-check me-1"></i> Gửi Yêu Cầu Dịch Vụ
+                        </button>
+                        <a href="/services" class="btn btn-outline-secondary px-4 py-2">Hủy / Xem Dịch Vụ</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-4 gsap-reveal">
+            <div class="public-card p-4 mb-3">
+                <span class="overline text-primary d-block mb-2">HỖ TRỢ TRỰC TIẾP</span>
+                <h2 class="h6 fw-bold mb-2">Cần Tư Vấn Nhanh?</h2>
+                <p class="small text-muted mb-3">Bộ phận Kinh doanh sẵn sàng hỗ trợ trong giờ làm việc (Asia/Ho_Chi_Minh).</p>
+                {% set cmeta = contact_info.metadata if contact_info and contact_info.metadata else {} %}
+                <div class="d-grid gap-2">
+                    <a href="tel:{{ cmeta.get('hotline', '19001088') }}" class="btn btn-sm btn-outline-dark text-start">
+                        <i class="bi bi-telephone-fill text-primary me-2"></i>{{ cmeta.get('hotline_display', '1900 1088') }}
+                    </a>
+                    <a href="mailto:{{ cmeta.get('email', 'contact@freight-logistics.vn') }}" class="btn btn-sm btn-outline-dark text-start">
+                        <i class="bi bi-envelope-fill text-primary me-2"></i>{{ cmeta.get('email', 'contact@freight-logistics.vn') }}
+                    </a>
+                </div>
+            </div>
+            <div class="public-card p-4">
+                <h2 class="h6 fw-bold mb-2">Lưu Ý Tiếp Nhận</h2>
+                <ul class="small text-muted mb-0 ps-3">
+                    <li class="mb-1">Gửi yêu cầu trực tuyến là bước tiếp nhận nhu cầu tư vấn, chưa giữ xe và chưa chốt báo giá.</li>
+                    <li class="mb-1">Hệ thống giới hạn tối đa 5 yêu cầu mới mỗi 10 phút từ cùng một kết nối.</li>
+                    <li>Khách hàng không cần tạo tài khoản.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const selectEl = document.getElementById("service_type");
+    const sections = {
+        FREIGHT: document.getElementById("section-FREIGHT"),
+        RENTAL: document.getElementById("section-RENTAL"),
+        WAREHOUSE: document.getElementById("section-WAREHOUSE"),
+    };
+
+    function syncServiceSection() {
+        const val = selectEl.value;
+        Object.keys(sections).forEach(key => {
+            if (sections[key]) {
+                sections[key].classList.toggle("d-none", key !== val);
+            }
+        });
+    }
+    selectEl.addEventListener("change", syncServiceSection);
+    syncServiceSection();
+
+    const container = document.getElementById("lotLinesContainer");
+    const addBtn = document.getElementById("addLotLineBtn");
+    if (addBtn && container) {
+        addBtn.addEventListener("click", function () {
+            const row = document.createElement("div");
+            row.className = "row g-2 align-items-center lot-line-row border p-2 bg-light";
+            row.innerHTML = `
+                <div class="col-12 col-sm-5">
+                    <input type="text" class="form-control form-control-sm" name="lot_desc" placeholder="Mô tả dòng hàng (tùy chọn)" maxlength="200">
+                </div>
+                <div class="col-6 col-sm-3">
+                    <input type="text" class="form-control form-control-sm" name="lot_unit" placeholder="Đơn vị (KIỆN/THÙNG/PALLET)" maxlength="30" value="KIỆN">
+                </div>
+                <div class="col-4 col-sm-3">
+                    <input type="number" min="1" step="1" class="form-control form-control-sm" name="lot_qty" placeholder="SL > 0" value="1">
+                </div>
+                <div class="col-2 col-sm-1 text-end">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-lot-btn" title="Xóa dòng">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>`;
+            container.appendChild(row);
+        });
+
+        container.addEventListener("click", function (e) {
+            const btn = e.target.closest(".remove-lot-btn");
+            if (!btn) return;
+            const rows = container.querySelectorAll(".lot-line-row");
+            if (rows.length > 1) {
+                btn.closest(".lot-line-row").remove();
+            }
+        });
+    }
+
+    const form = document.getElementById("publicRequestForm");
+    const submitBtn = document.getElementById("submitRequestBtn");
+    if (form && submitBtn) {
+        form.addEventListener("submit", function () {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang gửi...';
+        });
+    }
+});
+</script>
+{% endblock %}

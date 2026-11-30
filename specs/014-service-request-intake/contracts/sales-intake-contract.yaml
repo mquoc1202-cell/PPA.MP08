@@ -1,0 +1,98 @@
+openapi: 3.0.3
+info:
+  title: Sales Service Request Intake & Clarification API & SSR Contract (SAL-02)
+  version: 1.0.0
+  description: >
+    Hộp yêu cầu tập trung WEBSITE & INTERNAL, bổ sung làm rõ (không ghi đè gốc), đối chiếu gắn Customer ACTIVE,
+    vòng đời trạng thái SRS 4.1 và xác minh thủ công cấp lại token NFR-03.
+    SAL có quyền đọc + thao tác; MGR chỉ đọc; DSP/ADM/GST bị chặn hoàn toàn (NFR-01).
+
+paths:
+  /sales/requests:
+    get:
+      summary: Hộp yêu cầu dịch vụ (WEBSITE + INTERNAL) lọc, tìm kiếm & phân trang (SSR, SAL + MGR)
+      responses:
+        "200": { description: Render danh sách yêu cầu (Cache-Control no-store). }
+        "303": { description: Redirect /login khi chưa đăng nhập. }
+        "403": { description: Chặn DSP/ADM. }
+
+  /sales/requests/create:
+    get:
+      summary: Biểu mẫu tạo yêu cầu nguồn INTERNAL (SSR, SAL only)
+    post:
+      summary: Lưu yêu cầu nguồn INTERNAL (SSR, SAL only)
+      responses:
+        "303": { description: Tạo thành công (hiển thị token cấp 1 lần qua session nếu có). }
+        "400": { description: Thiếu trường bắt buộc / XSS / khách hàng INACTIVE (giữ nguyên form). }
+
+  /sales/requests/{request_code}:
+    get:
+      summary: Chi tiết yêu cầu (gốc vs làm rõ, gắn KH, đổi trạng thái, cấp lại token, audit BR-17) (SAL + MGR read)
+
+  /sales/requests/{request_code}/customer:
+    post:
+      summary: Đối chiếu gắn khách hàng ACTIVE vào yêu cầu (SAL only)
+
+  /sales/requests/{request_code}/clarifications:
+    post:
+      summary: Lưu bản ghi làm rõ bổ sung theo TPL-SAL-002 (SAL only)
+
+  /sales/requests/{request_code}/status:
+    post:
+      summary: Chuyển đổi trạng thái theo SRS 4.1 hoặc đóng CLOSED_LOST có lý do (SAL only)
+
+  /sales/requests/{request_code}/token/reissue-verified:
+    post:
+      summary: Xác minh thủ công và thu hồi/cấp lại token hiển thị 1 lần (SAL only, NFR-03)
+
+  /api/v1/sales/intake/requests:
+    get:
+      summary: Danh sách hộp yêu cầu lọc & phân trang (SAL + MGR)
+      tags: ["Sales Request Intake API (SAL-02)"]
+      responses:
+        "200": { description: ApiResponse danh sách SalesRequestInboxItem kèm meta phân trang. }
+        "401": { description: Chưa đăng nhập. }
+        "403": { description: Chặn DSP/ADM. }
+    post:
+      summary: Tạo yêu cầu dịch vụ nội bộ nguồn INTERNAL (SAL only)
+      tags: ["Sales Request Intake API (SAL-02)"]
+      responses:
+        "201": { description: Trả về SalesRequestDetail kèm lookup_token cấp một lần (nếu bật). }
+        "400": { description: Lỗi trường bắt buộc theo dịch vụ / BR-10 / NFR-12 / khách hàng INACTIVE. }
+        "403": { description: Chặn MGR/DSP/ADM. }
+
+  /api/v1/sales/intake/requests/{request_code}:
+    get:
+      summary: Chi tiết yêu cầu đầy đủ (gốc, khách hàng gắn, làm rõ TPL-SAL-002, audit BR-17) (SAL + MGR)
+      tags: ["Sales Request Intake API (SAL-02)"]
+
+  /api/v1/sales/intake/requests/{request_code}/customer:
+    post:
+      summary: Gắn hồ sơ Customer ACTIVE vào yêu cầu (SAL only, optimistic version lock)
+      tags: ["Sales Request Intake API (SAL-02)"]
+      responses:
+        "200": { description: Đã gắn khách hàng ACTIVE & ghi audit CUSTOMER_ATTACHED. }
+        "400": { description: Chặn gắn Customer INACTIVE hoặc yêu cầu đã CONFIRMED/CLOSED_LOST. }
+        "409": { description: Xung đột version đồng thời. }
+
+  /api/v1/sales/intake/requests/{request_code}/clarifications:
+    post:
+      summary: Thêm bản ghi làm rõ bổ sung không ghi đè dữ liệu gốc (SAL only)
+      tags: ["Sales Request Intake API (SAL-02)"]
+
+  /api/v1/sales/intake/requests/{request_code}/status:
+    patch:
+      summary: Chuyển trạng thái theo SRS Mục 4.1 (SAL only)
+      tags: ["Sales Request Intake API (SAL-02)"]
+      responses:
+        "200": { description: Chuyển trạng thái thành công kèm audit log. }
+        "400": { description: Chuyển sai luồng / thiếu KH ACTIVE khi sang QUOTING / thiếu lý do CLOSED_LOST. }
+        "409": { description: Xung đột version đồng thời. }
+
+  /api/v1/sales/intake/requests/{request_code}/token/reissue:
+    post:
+      summary: Thu hồi token cũ và cấp token mới sau xác minh thủ công (SAL only, NFR-03)
+      tags: ["Sales Request Intake API (SAL-02)"]
+      responses:
+        "200": { description: Trả về token mới một lần kèm Audit ghi verification_method & reason (không log plaintext). }
+        "400": { description: Thiếu phương thức xác minh thủ công hoặc thiếu lý do. }

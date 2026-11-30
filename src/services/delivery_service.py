@@ -242,6 +242,11 @@ class DeliveryService:
                 "Không thể hoàn tất chuyến hàng khi chưa có tệp chứng từ bàn giao (POD)."
             )
 
+        # SAL-08: Block trip completion if linked ServiceOrder has any PENDING surcharges
+        from src.services.surcharge_service import SurchargeService
+
+        SurchargeService(self.db).assert_no_pending_surcharges_for_trip(trip.id)
+
         norm_completed_time = _normalize_dt(req.actual_completed_time)
         norm_delivery_time = _normalize_dt(trip.actual_delivery_time)
 

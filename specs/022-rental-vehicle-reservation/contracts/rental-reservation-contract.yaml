@@ -1,0 +1,179 @@
+openapi: 3.0.3
+info:
+  title: Vehicle Rental Reservation API & Web Contract (RNT-01)
+  version: "1.0.0"
+  description: >
+    API & SSR endpoints for RNT-01 (Tra cứu và giữ xe thuê không kèm tài xế).
+    Enforces BR-05, BR-07, BR-08, BR-09, BR-17, NFR-01, NFR-05, and NFR-06.
+
+paths:
+  /api/v1/rentals:
+    get:
+      summary: Danh sách đơn thuê xe có phân trang, lọc và tìm kiếm theo mã (NFR-06)
+      description: Allowed roles DSP, SAL, MGR (read-only list).
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [UNASSIGNED, RESERVED, HANDED_OVER, RETURNED, COMPLETED, CANCELLED]
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        "200":
+          description: ApiResponse wrapping paginated RentalSummaryItem list
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Role not in [DSP, SAL, MGR]
+
+  /api/v1/rentals/{rental_code}:
+    get:
+      summary: Chi tiết hồ sơ thuê xe (cho biết quyền giữ xe và lý do khóa nếu có)
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ApiResponse[RentalDetail]
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Role not in [DSP, SAL, MGR]
+        "404":
+          description: RentalRecord not found
+
+  /api/v1/rentals/{rental_code}/available-trucks:
+    get:
+      summary: Tra cứu xe tải khả dụng cho đơn thuê xe (BR-07, BR-08, BR-09)
+      description: >
+        Strictly DSP only (NFR-01). Validates source ServiceOrder CONFIRMED + rental UNASSIGNED,
+        returns ACTIVE trucks matching capacity/type with zero overlapping FREIGHT/RENTAL bookings
+        and zero unreleased in-progress jobs.
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: truck_type
+          schema:
+            type: string
+        - in: query
+          name: min_capacity_kg
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: start_time
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: end_time
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: ApiResponse[List[AvailableTruckItem]]
+        "400":
+          description: Invalid window, non-positive capacity, or rental not eligible (BR-05 / BR-07)
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Non-DSP role rejected (NFR-01)
+        "404":
+          description: RentalRecord not found
+
+  /api/v1/rentals/{rental_code}/reserve:
+    post:
+      summary: Giữ một xe khả dụng trên lịch dùng chung cho đơn thuê (UNASSIGNED -> RESERVED)
+      description: >
+        Strictly DSP only (NFR-01). Executes inside single atomic serialized transaction (NFR-05):
+        idempotent replay returns 200 without creating duplicate booking; concurrent/overlapping
+        conflict returns 409 ScheduleConflictError with conflicting_bookings details.
+      parameters:
+        - in: path
+          name: rental_code
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [truck_id, start_time, end_time, version]
+              properties:
+                truck_id:
+                  type: integer
+                  minimum: 1
+                start_time:
+                  type: string
+                  format: date-time
+                end_time:
+                  type: string
+                  format: date-time
+                notes:
+                  type: string
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[RentalDetail] transitioned to RESERVED (or idempotent_replay=True)
+        "400":
+          description: Source not CONFIRMED, truck inactive/under-capacity, or rental already RESERVED with different params
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Non-DSP role rejected (NFR-01)
+        "404":
+          description: RentalRecord or Truck not found
+        "409":
+          description: Schedule conflict (FREIGHT/RENTAL overlap, BR-09 active job, or concurrent reservation race)
+
+  /rentals:
+    get:
+      summary: SSR list page of RentalRecords (DSP/SAL/MGR read; paginated + search)
+      responses:
+        "200":
+          description: HTML page src/templates/rentals/list.html
+  /rentals/{rental_code}:
+    get:
+      summary: SSR rental detail + DSP truck search & reserve form (SAL/MGR read-only)
+      responses:
+        "200":
+          description: HTML page src/templates/rentals/detail.html
+  /rentals/{rental_code}/reserve:
+    post:
+      summary: SSR submit vehicle reservation (DSP only -> 303 redirect; 400/409 preserves inputs & shows conflicts)
+      responses:
+        "303":
+          description: Redirect to /rentals/{rental_code}?reserved=1 (or replay)
+        "400":
+          description: Validation or BR-05/BR-08 failure preserving form state
+        "409":
+          description: Schedule or optimistic lock conflict rendering conflict alert table

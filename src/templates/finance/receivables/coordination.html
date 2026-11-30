@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Thông Tin Phối Hợp {{ coord.order_code }} (PAY-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="card border-0 rounded-0 shadow-sm mb-4" style="background-color: #1a2129; color: #ffffff;">
+        <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="small text-uppercase fw-semibold" style="color: #60a5fa; letter-spacing: 0.06em;">
+                    PAY-01 • THÔNG TIN PHỐI HỢP VẬN HÀNH - TÀI CHÍNH (NFR-01)
+                </span>
+                <h1 class="h4 fw-bold text-uppercase mb-0 mt-1">
+                    <i class="bi bi-info-circle me-2 text-primary"></i>Đơn Phối Hợp: {{ coord.order_code }}
+                </h1>
+            </div>
+            <div>
+                <span class="badge rounded-0 bg-light text-dark fs-6">{{ coord.service_type }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border rounded-0 shadow-sm">
+        <div class="card-header bg-light rounded-0 fw-bold">
+            <i class="bi bi-shield-check me-1 text-primary"></i> Dữ Liệu Phối Hợp Được Cấp Quyền Cho {{ current_user.role }}
+        </div>
+        <div class="card-body small">
+            <dl class="row mb-0">
+                <dt class="col-sm-3 text-muted">Mã đơn dịch vụ</dt>
+                <dd class="col-sm-9 fw-bold">{{ coord.order_code }}</dd>
+
+                <dt class="col-sm-3 text-muted">Khách hàng</dt>
+                <dd class="col-sm-9">{{ coord.snapshot_customer_name }}</dd>
+
+                <dt class="col-sm-3 text-muted">Trạng thái đơn / Vận hành</dt>
+                <dd class="col-sm-9">{{ coord.order_status }} / {{ coord.operational_status }}</dd>
+
+                <dt class="col-sm-3 text-muted">Trạng thái thanh toán</dt>
+                <dd class="col-sm-9">
+                    <span class="badge rounded-0 {% if coord.payment_status == 'PAID' %}bg-success{% elif coord.payment_status == 'PARTIALLY_PAID' %}bg-primary{% elif coord.payment_status == 'NOT_APPLICABLE' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                        {{ coord.payment_status }}
+                    </span>
+                </dd>
+
+                <dt class="col-sm-3 text-muted">Hạn thanh toán</dt>
+                <dd class="col-sm-9">
+                    {{ coord.payment_due_date_display }}
+                    {% if coord.is_payment_overdue %}
+                    <span class="badge bg-danger rounded-0 ms-1">Quá hạn</span>
+                    {% endif %}
+                </dd>
+
+                <dt class="col-sm-3 text-muted">Phụ phí chờ duyệt</dt>
+                <dd class="col-sm-9">{{ coord.pending_surcharges_count }} khoản chờ Quản lý phê duyệt</dd>
+
+                <dt class="col-sm-3 text-muted">Hướng dẫn phối hợp</dt>
+                <dd class="col-sm-9">{{ coord.coordination_note }}</dd>
+            </dl>
+        </div>
+    </div>
+</div>
+{% endblock %}

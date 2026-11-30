@@ -114,3 +114,45 @@ def test_web_auth_lifecycle(client: TestClient, db_session: Session, seed_test_u
     resp_logout = client.get("/logout", follow_redirects=False)
     assert resp_logout.status_code == 303
     assert "/login" in resp_logout.headers["location"]
+
+
+def test_authenticated_root_and_login_banner(client: TestClient, db_session: Session, seed_test_users):
+    """
+    008 PUB-01 + 007 US2/US3: When user is authenticated:
+    1. GET / renders 200 Public Home with 'Vào Bảng Điều Khiển' shortcut to /dashboard
+    2. GET /login renders login page with active session notice banner
+    3. Logout clears session and redirects 303 to /login?logged_out=true
+    4. Subsequent GET / shows 'Đăng Nhập Nội Bộ' and /dashboard redirects to /login
+    """
+    # 1. Login as DSP
+    login_res = client.post(
+        "/login",
+        data={"username": "dsp_test", "password": "password123"},
+        follow_redirects=False
+    )
+    assert login_res.status_code == 303
+
+    # 2. Authenticated GET / renders Public Home with dashboard shortcut
+    root_res = client.get("/", follow_redirects=False)
+    assert root_res.status_code == 200
+    assert "Vào Bảng Điều Khiển" in root_res.text
+
+    # 3. Authenticated GET /login renders 200 with active session notice
+    login_page_res = client.get("/login")
+    assert login_page_res.status_code == 200
+    assert "Phiên làm việc đang hoạt động" in login_page_res.text
+    assert "dsp_test" in login_page_res.text
+    assert "VÀO BẢNG ĐIỀU KHIỂN" in login_page_res.text
+
+    # 4. Logout clears session
+    logout_res = client.get("/logout", follow_redirects=False)
+    assert logout_res.status_code == 303
+    assert "/login?logged_out=true" in logout_res.headers["location"]
+
+    # 5. Subsequent GET / shows guest login CTA and /dashboard redirects to /login
+    after_root_res = client.get("/", follow_redirects=False)
+    assert after_root_res.status_code == 200
+    assert "Đăng Nhập" in after_root_res.text
+    after_dash_res = client.get("/dashboard", follow_redirects=False)
+    assert after_dash_res.status_code == 303
+    assert "/login" in after_dash_res.headers["location"]

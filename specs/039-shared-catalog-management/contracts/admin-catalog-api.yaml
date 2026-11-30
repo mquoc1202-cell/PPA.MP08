@@ -1,0 +1,44 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Shared Catalog Management API (ADM-03)
+  version: 1.0.0
+paths:
+  /api/v1/admin/catalogs:
+    get:
+      summary: Danh sách mục danh mục dùng chung (chỉ ADM)
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string, enum: [SERVICE_TYPE, VEHICLE_TYPE, CARGO_UNIT] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, INACTIVE] }
+      responses:
+        "200": { description: Danh sách mục danh mục }
+        "403": { description: Không có quyền ADM }
+    post:
+      summary: Tạo mục danh mục mới (VEHICLE_TYPE hoặc CARGO_UNIT) (chỉ ADM)
+      responses:
+        "201": { description: Tạo thành công }
+        "409": { description: Trùng mã danh mục hoặc không được tạo SERVICE_TYPE }
+  /api/v1/admin/catalogs/{item_id}:
+    put:
+      summary: Cập nhật tên/mô tả mục danh mục (chỉ ADM)
+      responses:
+        "200": { description: Cập nhật thành công }
+        "409": { description: Chặn đổi tên/ý nghĩa đơn vị đã giao dịch hoặc xung đột phiên bản }
+  /api/v1/admin/catalogs/{item_id}/status:
+    patch:
+      summary: Ngừng dùng (INACTIVE) hoặc kích hoạt lại (ACTIVE) (chỉ ADM)
+      responses:
+        "200": { description: Đổi trạng thái thành công }
+        "409": { description: Không được vô hiệu hóa 3 loại dịch vụ cố định }
+  /api/v1/admin/catalogs/facility:
+    get:
+      summary: Lấy cấu hình kho trung chuyển & liên hệ dùng chung (chỉ ADM)
+      responses:
+        "200": { description: Thông tin kho & liên hệ }
+    put:
+      summary: Cập nhật thông tin kho trung chuyển & liên hệ dùng chung (chỉ ADM)
+      responses:
+        "200": { description: Cập nhật thành công và ghi audit BR-17 }

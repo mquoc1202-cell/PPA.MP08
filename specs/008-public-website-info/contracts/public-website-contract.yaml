@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Public Website (PUB-01) Routes Contract
+  version: 1.0.0
+  description: >
+    Hợp đồng các tuyến đường web công khai của PUB-01 (Xem thông tin công ty và dịch vụ).
+    Không yêu cầu đăng nhập (vai trò GST). Không lộ dữ liệu nội bộ (BR-18).
+paths:
+  /:
+    get:
+      summary: Trang chủ Website Công Khai
+      description: >
+        Hiển thị Trang chủ công khai (tổng quan công ty, 3 nhóm dịch vụ PUBLISHED,
+        quy trình tóm tắt, liên hệ nhanh) và nút Đăng nhập nội bộ (/login).
+        Thay thế hành vi redirect /login của 007-default-login-routing tại /.
+      responses:
+        "200":
+          description: HTML Trang chủ công khai
+  /about:
+    get:
+      summary: Trang Giới thiệu công ty
+      responses:
+        "200":
+          description: HTML nội dung giới thiệu công ty (PUBLISHED)
+        "404":
+          description: Nội dung chưa xuất bản (DRAFT/HIDDEN) hoặc không tồn tại
+  /services:
+    get:
+      summary: Danh sách ba dịch vụ chính
+      description: Hiển thị các dịch vụ ở trạng thái PUBLISHED (Vận tải nội địa, Thuê xe không kèm tài xế, Kho lưu ngắn hạn) kèm nhãn giá tham khảo nếu có.
+      responses:
+        "200":
+          description: HTML danh sách dịch vụ công khai
+  /services/{slug}:
+    get:
+      summary: Chi tiết một dịch vụ công khai
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+          example: van-tai-noi-dia
+      responses:
+        "200":
+          description: HTML chi tiết dịch vụ PUBLISHED kèm nút Gửi yêu cầu dịch vụ (/requests/new?service=...) và thông tin liên hệ
+        "404":
+          description: Dịch vụ ở trạng thái DRAFT/HIDDEN hoặc slug không tồn tại
+  /fleet:
+    get:
+      summary: Thông tin loại xe và tải trọng tham khảo
+      description: Chỉ hiển thị thông số tham khảo từ hồ sơ công ty (ORG-COM-001), không kết nối lịch/trạng thái xe thực tế.
+      responses:
+        "200":
+          description: HTML loại xe và tải trọng tham khảo
+        "404":
+          description: Nội dung đang DRAFT/HIDDEN
+  /warehouse:
+    get:
+      summary: Thông tin kho trung chuyển tham khảo
+      description: Chỉ hiển thị thông số kho lưu ngắn hạn tham khảo (ORG-COM-001), không kết nối tồn kho thực tế.
+      responses:
+        "200":
+          description: HTML thông tin kho tham khảo
+        "404":
+          description: Nội dung đang DRAFT/HIDDEN
+  /process:
+    get:
+      summary: Quy trình tiếp nhận và cung cấp dịch vụ
+      responses:
+        "200":
+          description: HTML quy trình làm việc
+        "404":
+          description: Nội dung đang DRAFT/HIDDEN
+  /faq:
+    get:
+      summary: Câu hỏi thường gặp (FAQ)
+      responses:
+        "200":
+          description: HTML danh sách FAQ đã xuất bản
+        "404":
+          description: Nội dung đang DRAFT/HIDDEN
+  /contact:
+    get:
+      summary: Thông tin liên hệ công ty
+      description: Hiển thị hotline (tel:), email (mailto:), địa chỉ văn phòng/kho và lối chuyển sang gửi yêu cầu.
+      responses:
+        "200":
+          description: HTML trang liên hệ
+        "404":
+          description: Nội dung đang DRAFT/HIDDEN
+  /pages/{slug}:
+    get:
+      summary: Truy cập trực tiếp một trang nội dung công khai theo slug
+      description: Kiểm tra gate xuất bản; từ chối hiển thị (404) nếu trang ở trạng thái DRAFT hoặc HIDDEN.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: HTML trang nội dung PUBLISHED đã làm sạch XSS (NFR-12)
+        "404":
+          description: Nội dung DRAFT/HIDDEN hoặc không tồn tại
+  /requests/new:
+    get:
+      summary: Điểm tiếp nhận điều hướng gửi yêu cầu dịch vụ (chờ PUB-02)
+      description: >
+        Nhận tham số ?service=FREIGHT|RENTAL|WAREHOUSE từ các trang PUB-01,
+        hiển thị loại dịch vụ được chọn sẵn cùng hướng dẫn liên hệ trực tiếp cho đến khi PUB-02 hoàn thiện.
+      parameters:
+        - name: service
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+      responses:
+        "200":
+          description: HTML trang tiếp nhận yêu cầu giữ chỗ với loại dịch vụ được chọn sẵn

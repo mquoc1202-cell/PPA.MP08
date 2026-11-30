@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-03 Assignment & Communication Logs API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-03 service request assignment, reassignment audit (BR-17),
+    and immutable customer communication logs with amendments (TPL-SAL-002 / SRS Sec 5).
+    All endpoints enforce backend RBAC (NFR-01): SAL (read+write), MGR (read-only), others forbidden.
+
+paths:
+  /api/v1/sales/intake/assignees:
+    get:
+      summary: Danh sách nhân sự SAL đang ACTIVE để gán hoặc lọc (SAL + MGR)
+      responses:
+        "200":
+          description: ApiResponse[List[SalesAssigneeOption]]
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Sai vai trò (DSP/WHS/FIN/ADM bị chặn)
+
+  /api/v1/sales/intake/requests/{request_code}/assignee:
+    post:
+      summary: Gán mới hoặc điều chuyển người phụ trách SAL ACTIVE (SAL only)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignee_user_id, version]
+              properties:
+                assignee_user_id:
+                  type: integer
+                  minimum: 1
+                version:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: ApiResponse[SalesRequestDetail] với assigned_user_id mới và AssignmentLogItem
+        "400":
+          description: Nhân sự không thuộc vai trò SAL / INACTIVE / yêu cầu đã kết thúc / thiếu lý do khi điều chuyển
+        "403":
+          description: MGR hoặc vai trò khác không có quyền SAL
+        "404":
+          description: Không tìm thấy yêu cầu hoặc tài khoản nhân sự
+        "409":
+          description: Xung đột phiên bản cập nhật đồng thời (Optimistic Lock)
+
+  /api/v1/sales/intake/requests/{request_code}/communications:
+    get:
+      summary: Xem dòng thời gian nhật ký trao đổi & bản đính chính (SAL + MGR)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ApiResponse[List[CommunicationLogItem]]
+        "403":
+          description: Không thuộc vai trò SAL/MGR
+        "404":
+          description: Không tìm thấy yêu cầu
+
+    post:
+      summary: Ghi nhận mới một lần trao đổi khách hàng (SAL only, bất biến, không sửa/xóa)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_channel, content]
+              properties:
+                contact_channel:
+                  type: string
+                  enum: [PHONE, EMAIL, MEETING, OTHER]
+                content:
+                  type: string
+                  minLength: 3
+                  maxLength: 2000
+                actual_contact_at:
+                  type: string
+                  description: ISO / YYYY-MM-DDTHH:MM (Asia/Ho_Chi_Minh), không được ở tương lai
+                next_action:
+                  type: string
+                  maxLength: 500
+                next_follow_up_at:
+                  type: string
+      responses:
+        "201":
+          description: ApiResponse[CommunicationLogItem]
+        "400":
+          description: Thời gian thực tế ở tương lai / dữ liệu không hợp lệ / yêu cầu đã kết thúc
+        "403":
+          description: MGR hoặc vai trò khác không có quyền SAL
+        "404":
+          description: Không tìm thấy yêu cầu
+
+  /api/v1/sales/intake/requests/{request_code}/communications/{log_id}/amendments:
+    post:
+      summary: Bổ sung bản đính chính gắn với bản ghi trao đổi gốc (SAL only, TPL-SAL-002)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: log_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, amendment_reason]
+              properties:
+                contact_channel:
+                  type: string
+                  enum: [PHONE, EMAIL, MEETING, OTHER]
+                  default: OTHER
+                content:
+                  type: string
+                  minLength: 3
+                  maxLength: 2000
+                amendment_reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                actual_contact_at:
+                  type: string
+                next_action:
+                  type: string
+                  maxLength: 500
+                next_follow_up_at:
+                  type: string
+      responses:
+        "201":
+          description: ApiResponse[CommunicationLogItem]
+        "400":
+          description: Thiếu lý do đính chính / bản ghi gốc không thuộc cùng yêu cầu / yêu cầu đã đóng
+        "403":
+          description: MGR hoặc vai trò khác bị từ chối
+        "404":
+          description: Không tìm thấy yêu cầu hoặc bản ghi trao đổi gốc

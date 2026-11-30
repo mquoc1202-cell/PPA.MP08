@@ -1,0 +1,193 @@
+{% extends "public_base.html" %}
+
+{% block title %}Tra Cứu Tiến Độ Yêu Cầu &amp; Đơn Dịch Vụ - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-4 py-lg-5">
+    <div class="row justify-content-center mb-4 gsap-reveal">
+        <div class="col-lg-10">
+            <span class="overline text-primary d-block mb-1">PUB-04 • TRA CỨU TIẾN ĐỘ CÔNG KHAI</span>
+            <h1 class="h2 fw-bold text-dark mb-2">Tra Cứu Tiến Độ Hồ Sơ &amp; Đơn Dịch Vụ</h1>
+            <p class="text-muted mb-0">
+                Nhập <strong>Mã yêu cầu</strong> (<code>REQ-...</code>) hoặc <strong>Mã đơn dịch vụ</strong> (<code>ORD-...</code>) kèm
+                <strong>Token tra cứu bí mật</strong> để xem trạng thái công khai và các mốc thực tế đã ghi nhận theo múi giờ <code>Asia/Ho_Chi_Minh</code>.
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-4 justify-content-center">
+        <div class="col-lg-5">
+            <div class="card border shadow-sm h-100 gsap-reveal">
+                <div class="card-header bg-dark text-white fw-bold py-3">
+                    <i class="bi bi-search me-2"></i>Thông Tin Tra Cứu
+                </div>
+                <div class="card-body p-4">
+                    {% if error_message %}
+                    <div class="alert alert-danger border mb-3" role="alert">
+                        <i class="bi bi-shield-exclamation me-2"></i>{{ error_message }}
+                    </div>
+                    {% endif %}
+
+                    {% if rate_limited_message %}
+                    <div class="alert alert-warning border mb-3" role="alert">
+                        <i class="bi bi-clock-history me-2"></i>{{ rate_limited_message }}
+                    </div>
+                    {% endif %}
+
+                    <form method="post" action="/lookup" novalidate>
+                        <div class="mb-3">
+                            <label for="lookup_code" class="form-label fw-semibold">
+                                Mã yêu cầu hoặc Mã đơn dịch vụ <span class="text-danger">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="lookup_code"
+                                name="lookup_code"
+                                value="{{ lookup_code_value or '' }}"
+                                placeholder="Ví dụ: REQ-20261127-UAT001 hoặc ORD-UAT-2026-001"
+                                maxlength="40"
+                                autocomplete="off"
+                                required
+                            >
+                            <div class="form-text text-muted">
+                                Khi yêu cầu đã phát sinh đơn dịch vụ (BR-05), bạn có thể nhập mã yêu cầu hoặc mã đơn với cùng một token.
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="lookup_token" class="form-label fw-semibold">
+                                Token tra cứu <span class="text-danger">*</span>
+                            </label>
+                            <input
+                                type="password"
+                                class="form-control"
+                                id="lookup_token"
+                                name="lookup_token"
+                                placeholder="Dán token tra cứu được cấp sau khi gửi yêu cầu"
+                                maxlength="128"
+                                autocomplete="off"
+                                required
+                            >
+                            <div class="form-text text-muted">
+                                Token phân biệt chữ hoa/thường và không bao giờ hiển thị trên đường dẫn URL (NFR-03).
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                            <i class="bi bi-arrow-right-circle me-1"></i> Tra Cứu Tiến Độ
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            {% if progress %}
+            <div class="card border shadow-sm mb-4 gsap-reveal">
+                <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                    <span class="fw-bold text-dark">
+                        <i class="bi bi-clipboard2-check me-2 text-primary"></i>Kết Quả Tra Cứu Công Khai (BR-18)
+                    </span>
+                    <span class="badge bg-{{ progress.public_status_badge }} {% if progress.public_status_badge == 'warning' %}text-dark{% endif %}">
+                        {{ progress.public_status_label }}
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3 small mb-4">
+                        <div class="col-sm-6">
+                            <div class="text-muted">Mã yêu cầu</div>
+                            <div class="fw-bold text-primary">{{ progress.request_code }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted">Mã đơn dịch vụ (BR-05)</div>
+                            <div class="fw-bold">
+                                {% if progress.has_order and progress.order_code %}
+                                    {{ progress.order_code }}
+                                {% else %}
+                                    <span class="text-muted fw-normal">Chưa phát sinh đơn</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted">Loại dịch vụ</div>
+                            <div class="fw-semibold">{{ progress.service_type_label }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted">Trạng thái yêu cầu</div>
+                            <div class="fw-semibold">{{ progress.request_status_label }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted">Tiếp nhận lúc</div>
+                            <div>{{ progress.submitted_at_display }}</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="text-muted">Cập nhật gần nhất</div>
+                            <div>{{ progress.last_updated_at_display }}</div>
+                        </div>
+                    </div>
+
+                    <h2 class="h6 fw-bold border-bottom pb-2 mb-3">
+                        <i class="bi bi-clock-history me-1 text-primary"></i> Dòng Thời Gian Mốc Thực Tế Đã Ghi Nhận
+                    </h2>
+                    {% if progress.milestones %}
+                    <ul class="list-group list-group-flush mb-4">
+                        {% for item in progress.milestones %}
+                        <li class="list-group-item px-0 py-2">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-1">
+                                <span class="fw-bold text-dark">{{ item.title }}</span>
+                                <span class="badge bg-light text-dark border">{{ item.occurred_at_display }}</span>
+                            </div>
+                            {% if item.detail %}
+                            <div class="small text-muted mt-1">{{ item.detail }}</div>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="text-center py-3 text-muted small">
+                        <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+                        Chưa có mốc cập nhật bổ sung nào cho hồ sơ này.
+                    </div>
+                    {% endif %}
+
+                    <div class="bg-light border p-3 small">
+                        <div class="fw-bold mb-1">Kênh Liên Hệ Hỗ Trợ</div>
+                        <div>
+                            Hotline: <strong>{{ progress.support_info.hotline }}</strong> •
+                            Email: <strong>{{ progress.support_info.email }}</strong>
+                        </div>
+                        <div class="text-muted mt-1">{{ progress.support_info.guidance_note }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="card border shadow-sm gsap-reveal">
+                <div class="card-header bg-light fw-bold py-3">
+                    <i class="bi bi-shield-lock me-2 text-primary"></i>Hướng Dẫn &amp; Chính Sách Tra Cứu (FAQ-PUB-001 / POL-PUB-002)
+                </div>
+                <div class="card-body p-4 small">
+                    <ul class="mb-3 ps-3">
+                        <li class="mb-2">
+                            <strong>Dùng chung token khi có đơn (BR-05):</strong> Một yêu cầu chỉ sinh tối đa một đơn dịch vụ; cùng một token dùng được cho cả Mã yêu cầu và Mã đơn.
+                        </li>
+                        <li class="mb-2">
+                            <strong>Bảo mật thông tin (BR-18):</strong> Kết quả chỉ hiển thị trạng thái công khai, mã đơn (nếu có) và các mốc vận hành thực tế — không tự tạo vị trí GPS giả và không công khai dữ liệu nội bộ/tài chính.
+                        </li>
+                        <li class="mb-2">
+                            <strong>Giới hạn thử sai (NFR-03):</strong> Nhập sai quá <strong>10 lần trong 15 phút</strong> sẽ tạm khóa chức năng tra cứu từ địa chỉ IP hiện tại (không ảnh hưởng việc xem các trang giới thiệu dịch vụ).
+                        </li>
+                        <li class="mb-0">
+                            <strong>Quên hoặc bị thu hồi token:</strong> Vui lòng liên hệ nhân viên Kinh doanh (<code>SAL</code>) để được xác minh thủ công, thu hồi token cũ và cấp token mới.
+                        </li>
+                    </ul>
+                    <a href="/requests/new" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-send me-1"></i> Gửi Yêu Cầu Dịch Vụ Mới
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

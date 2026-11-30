@@ -21,7 +21,7 @@ def admin_list_drivers(
     status: Optional[str] = None,
     search: Optional[str] = None,
     service: DriverService = Depends(get_driver_service),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     drivers, total = service.list_drivers(status=status, search=search, page=1, page_size=100)
     return templates.TemplateResponse(

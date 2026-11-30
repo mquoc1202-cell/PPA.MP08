@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block title %}Tra Cứu Công Nợ &amp; Lịch Sử (PAY-04) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <!-- Navy Header Band (#1a2129, 0px radius) -->
+    <div class="card border-0 rounded-0 shadow-sm mb-4" style="background-color: #1a2129; color: #ffffff;">
+        <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="small text-uppercase fw-semibold" style="color: #60a5fa; letter-spacing: 0.06em;">
+                    PAY-01 / PAY-04 • TRA CỨU CÔNG NỢ &amp; LỊCH SỬ THANH TOÁN (BR-06 / BR-13 / POL-ADM-002)
+                </span>
+                <h1 class="h4 fw-bold text-uppercase mb-0 mt-1" style="letter-spacing: 0.03em;">
+                    <i class="bi bi-cash-coin me-2 text-primary"></i>Danh Sách Khoản Phải Thu &amp; Quá Hạn Theo Đơn
+                </h1>
+                {% if totals.snapshot_at_display %}
+                <div class="small text-light opacity-75 mt-1">
+                    <i class="bi bi-clock me-1"></i> Snapshot đối chiếu lúc: {{ totals.snapshot_at_display }} (tính trên toàn bộ {{ total_items }} đơn khớp bộ lọc)
+                </div>
+                {% endif %}
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a href="/sales/surcharges" class="btn btn-outline-light rounded-0 btn-sm">
+                    <i class="bi bi-receipt-cutoff me-1"></i> Theo Dõi Phụ Phí (SAL-08)
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border rounded-0 small mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <!-- KPI Summary Cards (Active Non-Cancelled Receivables Across Full Filter Set) -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 pay01-reveal">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold text-uppercase">Đơn Hiệu Lực / Quá Hạn</div>
+                    <div class="h3 fw-bold mb-0 mt-1 text-dark">
+                        {{ totals.active_order_count }}
+                        {% if totals.overdue_count > 0 %}
+                        <span class="badge bg-danger rounded-0 fs-6 align-middle ms-1">{{ totals.overdue_count }} quá hạn</span>
+                        {% endif %}
+                    </div>
+                    <div class="small text-muted mt-1">
+                        Chưa thu: {{ totals.unpaid_count }} • Một phần: {{ totals.partially_paid_count }} • Đủ: {{ totals.paid_count }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 pay01-reveal">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold text-uppercase">Tổng Phải Thu (BR-13)</div>
+                    <div class="h3 fw-bold mb-0 mt-1 text-primary">{{ "{:,}".format(totals.total_receivable_vnd).replace(",", ".") }} <span class="fs-6 fw-normal">VND</span></div>
+                    <div class="small text-muted mt-1">Giá chốt + Phụ phí APPROVED</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 pay01-reveal">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold text-uppercase">Tổng Đã Thu Hợp Lệ</div>
+                    <div class="h3 fw-bold mb-0 mt-1" style="color: #22c55e;">{{ "{:,}".format(totals.total_collected_vnd).replace(",", ".") }} <span class="fs-6 fw-normal">VND</span></div>
+                    <div class="small text-muted mt-1">Đã trừ giao dịch đảo REVERSAL</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 pay01-reveal">
+            <div class="card border rounded-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small fw-semibold text-uppercase">Còn Phải Thu (Quá Hạn)</div>
+                    <div class="h3 fw-bold mb-0 mt-1 text-danger">{{ "{:,}".format(totals.total_remaining_vnd).replace(",", ".") }} <span class="fs-6 fw-normal">VND</span></div>
+                    <div class="small text-muted mt-1">
+                        Nợ quá hạn: <strong class="text-danger">{{ "{:,}".format(totals.overdue_remaining_vnd).replace(",", ".") }} VND</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multi-dimensional Filter Form (PAY-04) -->
+    <div class="card border rounded-0 shadow-sm mb-4">
+        <div class="card-body py-3">
+            <form method="get" action="/finance/receivables" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="f_search">Tìm Mã Đơn / Báo Giá / Khách</label>
+                    <input type="text" class="form-control form-control-sm rounded-0" id="f_search" name="search" value="{{ filter_search }}" placeholder="ORD-..., QUO-..., tên khách...">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="f_cust">Khách Hàng</label>
+                    <select class="form-select form-select-sm rounded-0" id="f_cust" name="customer_id">
+                        <option value="">Tất cả khách hàng</option>
+                        {% for c in filter_customers %}
+                        <option value="{{ c.id }}" {% if filter_customer_id == (c.id | string) %}selected{% endif %}>{{ c.name }} ({{ c.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="f_type">Loại Dịch Vụ</label>
+                    <select class="form-select form-select-sm rounded-0" id="f_type" name="service_type">
+                        <option value="">Tất cả dịch vụ</option>
+                        <option value="FREIGHT" {% if filter_service_type == 'FREIGHT' %}selected{% endif %}>FREIGHT (Vận tải)</option>
+                        <option value="RENTAL" {% if filter_service_type == 'RENTAL' %}selected{% endif %}>RENTAL (Thuê xe)</option>
+                        <option value="WAREHOUSE" {% if filter_service_type == 'WAREHOUSE' %}selected{% endif %}>WAREHOUSE (Kho)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="f_pay">Trạng Thái TT</label>
+                    <select class="form-select form-select-sm rounded-0" id="f_pay" name="payment_status">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="UNPAID" {% if filter_payment_status == 'UNPAID' %}selected{% endif %}>UNPAID</option>
+                        <option value="PARTIALLY_PAID" {% if filter_payment_status == 'PARTIALLY_PAID' %}selected{% endif %}>PARTIALLY_PAID</option>
+                        <option value="PAID" {% if filter_payment_status == 'PAID' %}selected{% endif %}>PAID</option>
+                        <option value="NOT_APPLICABLE" {% if filter_payment_status == 'NOT_APPLICABLE' %}selected{% endif %}>NOT_APPLICABLE (Đã hủy)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="f_ord">Trạng Thái Đơn</label>
+                    <select class="form-select form-select-sm rounded-0" id="f_ord" name="order_status">
+                        <option value="">Tất cả hiệu lực</option>
+                        <option value="CONFIRMED" {% if filter_order_status == 'CONFIRMED' %}selected{% endif %}>CONFIRMED</option>
+                        <option value="IN_PROGRESS" {% if filter_order_status == 'IN_PROGRESS' %}selected{% endif %}>IN_PROGRESS</option>
+                        <option value="COMPLETED" {% if filter_order_status == 'COMPLETED' %}selected{% endif %}>COMPLETED</option>
+                        <option value="CANCELLED" {% if filter_order_status == 'CANCELLED' %}selected{% endif %}>CANCELLED</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="f_due_from">Hạn TT Từ Ngày</label>
+                    <input type="date" class="form-control form-control-sm rounded-0" id="f_due_from" name="due_date_from" value="{{ filter_due_date_from }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="f_due_to">Hạn TT Đến Ngày</label>
+                    <input type="date" class="form-control form-control-sm rounded-0" id="f_due_to" name="due_date_to" value="{{ filter_due_date_to }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="f_over">Cờ Quá Hạn (NEG-20)</label>
+                    <select class="form-select form-select-sm rounded-0" id="f_over" name="overdue_status">
+                        <option value="">Tất cả đơn</option>
+                        <option value="OVERDUE" {% if filter_overdue_status == 'OVERDUE' %}selected{% endif %}>Chỉ đơn quá hạn</option>
+                        <option value="NOT_OVERDUE" {% if filter_overdue_status == 'NOT_OVERDUE' %}selected{% endif %}>Trong hạn / Đã thu đủ</option>
+                    </select>
+                </div>
+                <div class="col-md-5 d-flex align-items-center justify-content-end gap-3">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input rounded-0" type="checkbox" id="f_cancelled" name="include_cancelled" value="true" {% if filter_include_cancelled %}checked{% endif %}>
+                        <label class="form-check-label small" for="f_cancelled">Hiện cả đơn hủy (lịch sử)</label>
+                    </div>
+                    <a href="/finance/receivables" class="btn btn-outline-secondary rounded-0 btn-sm text-nowrap">Xóa lọc</a>
+                    <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold text-nowrap">
+                        <i class="bi bi-funnel me-1"></i> Lọc Công Nợ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receivables Table -->
+    <div class="card border rounded-0 shadow-sm">
+        <div class="card-header bg-light rounded-0 fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-table me-1 text-primary"></i> Bảng Tổng Hợp Khoản Phải Thu ({{ total_items }} đơn)</span>
+            <span class="small text-muted fw-normal">Mặc định ẩn đơn CANCELLED khỏi danh sách cần thu</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Mã Đơn</th>
+                        <th>Khách Hàng</th>
+                        <th>Loại / Vận Hành</th>
+                        <th class="text-end">Giá Chốt (VND)</th>
+                        <th class="text-end">Phụ Phí Duyệt</th>
+                        <th class="text-end">Tổng Phải Thu</th>
+                        <th class="text-end">Đã Thu</th>
+                        <th class="text-end">Còn Phải Thu</th>
+                        <th>Hạn Thanh Toán</th>
+                        <th>Trạng Thái TT</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                    {% for it in items %}
+                    <tr class="pay01-row">
+                        <td class="ps-3 fw-bold">
+                            <a href="/finance/receivables/{{ it.order_code }}" class="text-decoration-none">{{ it.order_code }}</a>
+                            <div class="small text-muted fw-normal">{{ it.locked_quote_code }}</div>
+                        </td>
+                        <td class="small">
+                            <strong>{{ it.snapshot_customer_name }}</strong>
+                            <div class="text-muted">{{ it.snapshot_customer_code }}</div>
+                        </td>
+                        <td class="small">
+                            <span class="badge bg-light text-dark border rounded-0">{{ it.service_type }}</span>
+                            <span class="badge rounded-0 {% if it.order_status == 'CANCELLED' %}bg-secondary{% elif it.order_status == 'COMPLETED' %}bg-success{% elif it.order_status == 'IN_PROGRESS' %}bg-primary{% else %}bg-warning text-dark{% endif %}">{{ it.order_status }}</span>
+                        </td>
+                        <td class="text-end small">{{ "{:,}".format(it.locked_amount_vnd).replace(",", ".") }}</td>
+                        <td class="text-end small">
+                            {{ "{:,}".format(it.approved_surcharges_vnd).replace(",", ".") }}
+                            {% if it.pending_surcharges_count > 0 %}
+                            <div class="small text-warning"><i class="bi bi-hourglass-split"></i> {{ it.pending_surcharges_count }} chờ duyệt</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-bold text-primary">{{ "{:,}".format(it.total_receivable_vnd).replace(",", ".") }}</td>
+                        <td class="text-end small text-success fw-semibold">{{ "{:,}".format(it.collected_amount_vnd).replace(",", ".") }}</td>
+                        <td class="text-end fw-bold {% if it.remaining_amount_vnd > 0 %}text-danger{% else %}text-muted{% endif %}">
+                            {{ "{:,}".format(it.remaining_amount_vnd).replace(",", ".") }}
+                            {% if it.exception_obligations_count > 0 %}
+                            <div class="small text-warning fw-normal">Ngoại lệ: {{ "{:,}".format(it.exception_total_vnd).replace(",", ".") }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="small">
+                            {{ it.payment_due_date_display }}
+                            {% if it.is_payment_overdue %}
+                            <span class="badge bg-danger rounded-0 ms-1">Quá hạn</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge rounded-0 {% if it.payment_status == 'PAID' %}bg-success{% elif it.payment_status == 'PARTIALLY_PAID' %}bg-primary{% elif it.payment_status == 'NOT_APPLICABLE' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                                {{ it.payment_status }}
+                            </span>
+                        </td>
+                        <td class="text-end pe-3">
+                            <a href="/finance/receivables/{{ it.order_code }}" class="btn btn-outline-primary rounded-0 btn-sm text-nowrap">
+                                <i class="bi bi-eye me-1"></i> Chi Tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="11" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Chưa có đơn dịch vụ nào trong danh mục phải thu hoặc không khớp bộ lọc hiện tại.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_pages > 1 %}
+        <div class="card-footer bg-white rounded-0 d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Trang {{ page }} / {{ total_pages }}</span>
+            <div class="btn-group btn-group-sm">
+                {% if page > 1 %}
+                <a class="btn btn-outline-secondary rounded-0" href="?page={{ page - 1 }}&customer_id={{ filter_customer_id }}&service_type={{ filter_service_type }}&payment_status={{ filter_payment_status }}&order_status={{ filter_order_status }}&due_date_from={{ filter_due_date_from }}&due_date_to={{ filter_due_date_to }}&overdue_status={{ filter_overdue_status }}&include_cancelled={{ 'true' if filter_include_cancelled else 'false' }}&search={{ filter_search }}">Trước</a>
+                {% endif %}
+                {% if page < total_pages %}
+                <a class="btn btn-outline-secondary rounded-0" href="?page={{ page + 1 }}&customer_id={{ filter_customer_id }}&service_type={{ filter_service_type }}&payment_status={{ filter_payment_status }}&order_status={{ filter_order_status }}&due_date_from={{ filter_due_date_from }}&due_date_to={{ filter_due_date_to }}&overdue_status={{ filter_overdue_status }}&include_cancelled={{ 'true' if filter_include_cancelled else 'false' }}&search={{ filter_search }}">Sau</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof gsap === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.from(".pay01-reveal", { opacity: 0, y: 8, duration: 0.25, stagger: 0.05, ease: "power2.out" });
+    gsap.from(".pay01-row", { opacity: 0, y: 6, duration: 0.2, stagger: 0.03, ease: "power2.out" });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}Kết Thúc Dịch Vụ Kho {{ lot.lot_code }} (WHS-06) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <!-- Navy Header Band (#1a2129, 0px radius) -->
+    <div class="card border-0 rounded-0 shadow-sm mb-4" style="background-color: #1a2129; color: #ffffff;">
+        <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <a href="/warehouse-lots/{{ lot.lot_code }}" class="text-decoration-none small text-light opacity-75">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại hồ sơ lô {{ lot.lot_code }}
+                </a>
+                <h1 class="h4 fw-bold text-uppercase mb-0 mt-1" style="letter-spacing: 0.04em;">
+                    <i class="bi bi-check2-square me-2 text-primary"></i>Kết Thúc Dịch Vụ Kho (WHS-06)
+                </h1>
+                <div class="small text-light opacity-75 mt-1">
+                    Lô: <strong>{{ lot.lot_code }}</strong>
+                    {% if readiness.order_code %}
+                    • Đơn liên kết: <strong>{{ readiness.order_code }}</strong> ({{ readiness.order_status }})
+                    {% endif %}
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-0 {% if lot.status == 'COMPLETED' %}bg-success{% elif lot.status == 'IN_STORAGE' %}bg-primary{% elif lot.status == 'WAITING_RECEIPT' %}bg-warning text-dark{% else %}bg-secondary{% endif %} fs-6 px-3 py-2">
+                    Lô: {{ lot.status }}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border rounded-0 small mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- Readiness Checklist -->
+        <div class="col-lg-7">
+            <div class="card border rounded-0 shadow-sm mb-4">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-clipboard2-check me-1 text-primary"></i> Bảng Kiểm Tra Điều Kiện Sẵn Sàng Đóng Lô
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">Điều Kiện Bắt Buộc</th>
+                                <th>Hiện Trạng</th>
+                                <th class="text-end pe-3">Kết Quả</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set status_ok = (readiness.lot_status == 'IN_STORAGE') and (not readiness.order_status or readiness.order_status == 'IN_PROGRESS') %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">1. Lô đang lưu kho (<code>IN_STORAGE</code>) &amp; Đơn <code>IN_PROGRESS</code></td>
+                                <td class="small">{{ readiness.lot_status }}{% if readiness.order_status %} / {{ readiness.order_status }}{% endif %}</td>
+                                <td class="text-end pe-3">
+                                    {% if status_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% set stock_ok = (readiness.lines_with_stock | length) == 0 %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">2. Toàn bộ dòng hàng đã xuất về tồn <code>0</code></td>
+                                <td class="small">
+                                    {% if stock_ok %}0 dòng còn tồn{% else %}{{ readiness.lines_with_stock | length }} dòng còn tồn &gt; 0{% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    {% if stock_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% set inb_ok = (readiness.open_draft_inbound_codes | length) == 0 %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">3. Không còn phiếu nhập nháp (<code>DRAFT</code>)</td>
+                                <td class="small">
+                                    {% if inb_ok %}0 phiếu nháp{% else %}{{ readiness.open_draft_inbound_codes | length }} phiếu nháp{% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    {% if inb_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% set out_ok = (readiness.open_draft_outbound_codes | length) == 0 %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">4. Không còn phiếu xuất nháp (<code>DRAFT</code>)</td>
+                                <td class="small">
+                                    {% if out_ok %}0 phiếu nháp{% else %}{{ readiness.open_draft_outbound_codes | length }} phiếu nháp{% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    {% if out_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% set adj_ok = (readiness.pending_adjustment_codes | length) == 0 %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">5. Không còn điều chỉnh chờ duyệt (<code>PENDING</code>)</td>
+                                <td class="small">
+                                    {% if adj_ok %}0 điều chỉnh chờ{% else %}{{ readiness.pending_adjustment_codes | length }} điều chỉnh chờ{% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    {% if adj_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% set sur_ok = (readiness.pending_surcharge_codes | length) == 0 %}
+                            <tr class="whs06-check-row">
+                                <td class="ps-3 fw-semibold">6. Không còn phụ phí chờ duyệt (<code>PENDING</code>)</td>
+                                <td class="small">
+                                    {% if sur_ok %}0 phụ phí chờ{% else %}{{ readiness.pending_surcharge_codes | length }} phụ phí chờ{% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    {% if sur_ok %}
+                                    <i class="bi bi-check-circle-fill fs-5" style="color: #22c55e;" title="Đạt"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle-fill fs-5" style="color: #dc2626;" title="Chưa đạt"></i>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Blockers Detail / Empty State -->
+            <div class="card border rounded-0 shadow-sm">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-list-task me-1 text-primary"></i> Việc Cần Xử Lý Trước Khi Đóng Lô
+                </div>
+                {% if not readiness.can_complete %}
+                <ul class="list-group list-group-flush rounded-0">
+                    {% if not status_ok %}
+                    <li class="list-group-item small rounded-0">
+                        <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                        Trạng thái hiện tại: <code>{{ readiness.lot_status }}</code>
+                        {% if readiness.lot_status == 'WAITING_RECEIPT' %}
+                        — Lô chưa từng phát sinh nhập kho thực tế; không kết thúc hoàn tất tại đây (hủy trước thực hiện theo BR-15).
+                        {% endif %}
+                    </li>
+                    {% endif %}
+                    {% for ln in readiness.lines_with_stock %}
+                    <li class="list-group-item small rounded-0 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                            Dòng hàng <code>{{ ln.item_code }}</code> ({{ ln.item_description }}) còn tồn <strong>{{ ln.current_stock_quantity }} {{ ln.counting_unit }}</strong>
+                        </span>
+                        <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-primary rounded-0 btn-sm">Xuất / Điều chỉnh</a>
+                    </li>
+                    {% endfor %}
+                    {% for code in readiness.open_draft_inbound_codes %}
+                    <li class="list-group-item small rounded-0 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                            Phiếu nhập nháp (<code>DRAFT</code>): <code>{{ code }}</code>
+                        </span>
+                        <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-primary rounded-0 btn-sm">Xử lý phiếu</a>
+                    </li>
+                    {% endfor %}
+                    {% for code in readiness.open_draft_outbound_codes %}
+                    <li class="list-group-item small rounded-0 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                            Phiếu xuất nháp (<code>DRAFT</code>): <code>{{ code }}</code>
+                        </span>
+                        <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-primary rounded-0 btn-sm">Xử lý phiếu</a>
+                    </li>
+                    {% endfor %}
+                    {% for code in readiness.pending_adjustment_codes %}
+                    <li class="list-group-item small rounded-0 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                            Điều chỉnh chờ quản lý duyệt (<code>PENDING</code>): <code>{{ code }}</code>
+                        </span>
+                        <a href="/warehouse-adjustments/{{ code }}" class="btn btn-outline-primary rounded-0 btn-sm">Xem điều chỉnh</a>
+                    </li>
+                    {% endfor %}
+                    {% for code in readiness.pending_surcharge_codes %}
+                    <li class="list-group-item small rounded-0 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>
+                            Đề nghị phụ phí chờ quản lý duyệt (<code>PENDING</code>): <code>{{ code }}</code>
+                        </span>
+                        <a href="/sales/surcharges" class="btn btn-outline-primary rounded-0 btn-sm">Xem phụ phí</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="card-body text-center py-4 text-muted small">
+                    <i class="bi bi-check-all text-success fs-3 d-block mb-1"></i>
+                    <div class="fw-semibold text-success">Lô kho đủ điều kiện kết thúc dịch vụ</div>
+                    <div class="mt-1"><i class="bi bi-inbox me-1"></i> Không có chứng từ nháp, hàng tồn kho hay đề nghị chờ duyệt nào còn tồn đọng.</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Confirmation Form -->
+        <div class="col-lg-5">
+            <div class="card border rounded-0 shadow-sm">
+                <div class="card-header bg-light rounded-0 fw-bold">
+                    <i class="bi bi-lock-fill me-1 text-primary"></i> Xác Nhận Đóng Dịch Vụ Lô Kho
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-light border rounded-0 small mb-3">
+                        <i class="bi bi-info-circle me-1 text-primary"></i>
+                        Sau khi kết thúc dịch vụ kho (<code>COMPLETED</code>), cả lô kho và đơn dịch vụ liên kết sẽ khóa bất biến; thanh toán / công nợ (nếu có) vẫn được Tài chính theo dõi độc lập (<code>BR-06</code>).
+                    </div>
+
+                    <form method="post" action="/warehouse-lots/{{ lot.lot_code }}/close">
+                        <input type="hidden" name="version" value="{{ lot.version }}">
+                        <input type="hidden" name="idempotency_key" value="{{ form_data.get('idempotency_key', '') }}">
+
+                        <div class="form-check mb-3">
+                            <input
+                                class="form-check-input rounded-0"
+                                type="checkbox"
+                                id="no_more_inbound_confirmed"
+                                name="no_more_inbound_confirmed"
+                                value="true"
+                                {% if form_data.get('no_more_inbound_confirmed') %}checked{% endif %}
+                                {% if not readiness.can_complete %}disabled{% endif %}
+                                required
+                            >
+                            <label class="form-check-label fw-semibold small" for="no_more_inbound_confirmed">
+                                Xác nhận không còn đợt nhận hàng tiếp theo <span class="text-danger">*</span>
+                            </label>
+                            <div class="form-text text-muted small">
+                                Bắt buộc xác nhận khách hàng không nhập bổ sung thêm hàng vào lô này.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small" for="completion_note">Ghi chú kết thúc dịch vụ (tùy chọn)</label>
+                            <textarea
+                                class="form-control form-control-sm rounded-0"
+                                id="completion_note"
+                                name="completion_note"
+                                rows="4"
+                                maxlength="1000"
+                                placeholder="Ví dụ: Đã giao hết hàng và đối chiếu bàn giao sạch kho..."
+                                {% if not readiness.can_complete %}disabled{% endif %}
+                            >{{ form_data.get('completion_note', '') }}</textarea>
+                            <div class="form-text text-muted small">
+                                Tối đa 1.000 ký tự, không chứa thẻ HTML/script nguy hiểm (<code>NFR-12</code>).
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            {% if readiness.can_complete %}
+                            <button type="submit" class="btn btn-primary rounded-0 fw-semibold">
+                                <i class="bi bi-check2-circle me-1"></i> Kết thúc dịch vụ kho
+                            </button>
+                            {% else %}
+                            <span class="d-grid" tabindex="0" data-bs-toggle="tooltip" title="Vui lòng xử lý các việc tồn đọng trước">
+                                <button type="button" class="btn btn-primary rounded-0 fw-semibold" disabled>
+                                    <i class="bi bi-lock-fill me-1"></i> Kết thúc dịch vụ kho
+                                </button>
+                            </span>
+                            {% endif %}
+                            <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-secondary rounded-0 btn-sm">
+                                Quay lại hồ sơ lô
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+        if (typeof bootstrap !== "undefined" && bootstrap.Tooltip) {
+            new bootstrap.Tooltip(el);
+        }
+    });
+    if (typeof gsap === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.from(".whs06-check-row", {
+        opacity: 0,
+        y: 8,
+        duration: 0.25,
+        stagger: 0.05,
+        ease: "power2.out"
+    });
+});
+</script>
+{% endblock %}

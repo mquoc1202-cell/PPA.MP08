@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: Customer Profile Management API & SSR Contract (SAL-01)
+  version: 1.0.0
+  description: >
+    Phân hệ Quản lý Hồ sơ Khách hàng SAL-01.
+    SAL có quyền đọc và thao tác; MGR chỉ có quyền đọc; DSP/ADM/GST bị chặn hoàn toàn (NFR-01).
+    Chống tự gộp khi trùng SĐT/email (409 DUPLICATE_CUSTOMER_DETECTED), chống ghi đè đồng thời (409 CONCURRENCY_CONFLICT),
+    ngừng hoạt động không xóa cứng (BR-16), audit BR-17 và bảo toàn snapshot đơn đã chốt.
+
+paths:
+  /sales/customers:
+    get:
+      summary: Danh sách khách hàng có lọc trạng thái/loại, tìm kiếm và phân trang (SSR, SAL + MGR read)
+      responses:
+        "200": { description: Render danh sách khách hàng (Cache-Control no-store). }
+        "303": { description: Chuyển hướng /login khi chưa đăng nhập. }
+        "403": { description: Từ chối DSP/ADM. }
+
+  /sales/customers/create:
+    get:
+      summary: Biểu mẫu tạo khách hàng mới (SSR, SAL only)
+      responses:
+        "200": { description: Render form tạo mới. }
+        "403": { description: Từ chối MGR/DSP/ADM. }
+    post:
+      summary: Lưu hồ sơ khách hàng mới (SSR, SAL only)
+      responses:
+        "303": { description: Tạo thành công, chuyển tới chi tiết khách hàng. }
+        "400": { description: Thiếu trường bắt buộc / SĐT/email không hợp lệ (giữ nguyên dữ liệu đã nhập). }
+        "409": { description: Cảnh báo trùng SĐT/email kèm danh sách hồ sơ sẵn có để chọn hoặc xác nhận tạo riêng với lý do. }
+
+  /sales/customers/{customer_id}:
+    get:
+      summary: Xem chi tiết khách hàng, yêu cầu/đơn liên quan và audit BR-17 (SSR, SAL + MGR read)
+      responses:
+        "200": { description: Render chi tiết khách hàng. MGR chỉ xem read-only. }
+        "403": { description: Từ chối DSP/ADM. }
+        "404": { description: Không tìm thấy khách hàng. }
+
+  /sales/customers/{customer_id}/edit:
+    post:
+      summary: Cập nhật thông tin khách hàng với optimistic version lock (SSR, SAL only)
+      responses:
+        "303": { description: Cập nhật thành công (snapshot đơn đã chốt giữ nguyên). }
+        "400": { description: Lỗi hợp lệ (giữ nguyên dữ liệu đã nhập). }
+        "409": { description: Xung đột phiên bản (ConcurrencyConflict) hoặc trùng SĐT/email chưa xác nhận tạo riêng. }
+
+  /sales/customers/{customer_id}/status:
+    post:
+      summary: Ngừng hoạt động (INACTIVE) hoặc kích hoạt lại (ACTIVE) kèm lý do (SSR, SAL only)
+      responses:
+        "303": { description: Đổi trạng thái thành công kèm audit BR-17. }
+        "400": { description: Thiếu lý do hợp lệ. }
+
+  /api/v1/sales/customers:
+    get:
+      summary: Danh sách khách hàng phân trang & lọc (SAL + MGR)
+      tags: ["Sales Customers API (SAL-01)"]
+      responses:
+        "200": { description: ApiResponse danh sách CustomerSummary kèm meta phân trang. }
+        "401": { description: Chưa đăng nhập. }
+        "403": { description: Từ chối DSP/ADM. }
+    post:
+      summary: Tạo hồ sơ khách hàng mới (SAL only)
+      tags: ["Sales Customers API (SAL-01)"]
+      responses:
+        "201": { description: Tạo thành công CustomerDetail kèm customer_code duy nhất BR-01. }
+        "400": { description: Lỗi validation / thiếu lý do tạo riêng khi xác nhận trùng. }
+        "403": { description: Từ chối MGR/DSP/ADM. }
+        "409": { description: Phát hiện trùng SĐT/email (DUPLICATE_CUSTOMER_DETECTED) kèm danh sách hồ sơ nghi trùng. }
+
+  /api/v1/sales/customers/{customer_id}:
+    get:
+      summary: Chi tiết khách hàng kèm yêu cầu/đơn liên quan & audit BR-17 (SAL + MGR)
+      tags: ["Sales Customers API (SAL-01)"]
+      responses:
+        "200": { description: Trả về CustomerDetail. }
+        "403": { description: Từ chối DSP/ADM. }
+        "404": { description: Không tìm thấy khách hàng. }
+    put:
+      summary: Cập nhật thông tin khách hàng kiểm tra version lock & trùng lặp (SAL only)
+      tags: ["Sales Customers API (SAL-01)"]
+      responses:
+        "200": { description: Trả về CustomerDetail mới (tăng version, giữ nguyên snapshot đơn cũ). }
+        "400": { description: Lỗi validation. }
+        "403": { description: Từ chối MGR/DSP/ADM. }
+        "409": { description: Xung đột version đồng thời (CONCURRENCY_CONFLICT) hoặc trùng SĐT/email (DUPLICATE_CUSTOMER_DETECTED). }
+
+  /api/v1/sales/customers/{customer_id}/status:
+    patch:
+      summary: Chuyển đổi trạng thái ACTIVE <-> INACTIVE kèm lý do BR-17 (SAL only)
+      tags: ["Sales Customers API (SAL-01)"]
+      responses:
+        "200": { description: Đổi trạng thái thành công & ghi audit log. }
+        "400": { description: Thiếu lý do bắt buộc. }
+        "403": { description: Từ chối MGR/DSP/ADM. }

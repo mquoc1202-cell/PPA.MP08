@@ -1,0 +1,114 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-07 Service Order Tracking & Contact Updates API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-07: live operational tracking, BR-13 financial tracking,
+    immutable TPL-SAL-002 contact note updates with optimistic concurrency locking,
+    and backend guards preventing unauthorized SAL mutations of pricing, operational status, or collections.
+
+paths:
+  /api/v1/sales/orders:
+    get:
+      summary: Danh sách đơn dịch vụ kèm lọc theo trạng thái, loại dịch vụ, thanh toán và quá hạn (SAL + MGR)
+      parameters:
+        - name: service_type
+          in: query
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED]
+        - name: payment_status
+          in: query
+          schema:
+            type: string
+            enum: [UNPAID, PARTIALLY_PAID, PAID, NOT_APPLICABLE, OVERDUE]
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: ApiResponse[List[ServiceOrderSummaryItem]] kèm tổng hợp công nợ & trạng thái sống
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Sai vai trò
+
+  /api/v1/sales/orders/{order_code}:
+    get:
+      summary: Chi tiết theo dõi đơn (phân công, mốc thực tế, công nợ BR-13, lịch sử liên hệ TPL-SAL-002 & audit BR-17)
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ApiResponse[ServiceOrderDetail]
+        "403":
+          description: Sai vai trò
+        "404":
+          description: Không tìm thấy đơn dịch vụ
+
+  /api/v1/sales/orders/{order_code}/contact-notes:
+    put:
+      summary: Cập nhật ghi chú liên hệ chăm sóc khách hàng trên đơn với khóa lạc quan & chặn trường cấm (SAL only)
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_notes, version]
+              properties:
+                contact_notes:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                contact_channel:
+                  type: string
+                  enum: [PHONE, EMAIL, MEETING, INTERNAL, OTHER]
+                  default: PHONE
+                entry_type:
+                  type: string
+                  enum: [CONTACT_NOTE, CHANGE_COORDINATION]
+                  default: CONTACT_NOTE
+                actual_contact_at:
+                  type: string
+                reason:
+                  type: string
+                  maxLength: 500
+                impact_summary:
+                  type: string
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[ServiceOrderDetail] đã cập nhật ghi chú, tăng version và ghi nhật ký BR-17
+        "400":
+          description: Cố ý gửi trường bị cấm (giá chốt, trạng thái vận hành, phân công, khoản thu), thiếu nội dung hoặc actual_contact_at tương lai
+        "403":
+          description: MGR / DSP / ADM / WHS / FIN bị từ chối (chỉ SAL được cập nhật)
+        "404":
+          description: Không tìm thấy đơn dịch vụ
+        "409":
+          description: Xung đột phiên bản đồng thời — yêu cầu tải lại trước khi lưu (SRS Mục 5)

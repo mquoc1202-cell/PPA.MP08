@@ -21,7 +21,7 @@ def admin_list_trucks(
     status: Optional[str] = None,
     search: Optional[str] = None,
     service: TruckService = Depends(get_truck_service),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     trucks, total = service.list_trucks(status=status, search=search, page=1, page_size=100)
     return templates.TemplateResponse(

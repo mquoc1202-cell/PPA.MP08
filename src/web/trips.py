@@ -41,7 +41,7 @@ def trips_list_view(
     filter_mode: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Render list of trips with status filtering, issue/delay filters, and search."""
     repo = TripRepository(db)
@@ -444,7 +444,7 @@ def trip_detail_view(
     id: int,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Render trip detail with timeline history, POD evidence, and incidents."""
     trip_repo = TripRepository(db)
@@ -658,7 +658,7 @@ def trip_download_evidence(
     id: int,
     evidence_id: int,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Download or view an evidence document via Web."""
     evidence_repo = TripEvidenceRepository(db)

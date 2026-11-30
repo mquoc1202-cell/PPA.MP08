@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Path
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
-from src.core.security import get_current_user
+from src.core.security import require_role
 from src.schemas.auth import UserSession
 from src.schemas.trip import ScheduleListResponse, BookingItem
 from src.models.booking import ResourceType
@@ -22,7 +22,7 @@ def get_truck_schedule(
     start_date: Optional[date] = Query(None, description="Ngày bắt đầu (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="Ngày kết thúc (YYYY-MM-DD)"),
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Lấy danh sách các lịch trình chiếm dụng của xe tải theo khoảng ngày."""
     truck = db.query(Truck).filter(Truck.id == id).first()
@@ -50,7 +50,7 @@ def get_driver_schedule(
     start_date: Optional[date] = Query(None, description="Ngày bắt đầu (YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="Ngày kết thúc (YYYY-MM-DD)"),
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Lấy danh sách các lịch trình chiếm dụng của tài xế theo khoảng ngày."""
     driver = db.query(Driver).filter(Driver.id == id).first()

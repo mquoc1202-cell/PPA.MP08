@@ -1,0 +1,90 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-05 Quote Versioning & Customer Feedback API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-05 cloning immutable quotes into new linked DRAFT revisions,
+    recording ACCEPTED/REJECTED feedback with safe evidence attachment (NFR-07),
+    and enforcing BR-04 guards on drafts/superseded/expired quotes.
+    RBAC (NFR-01): SAL (read+write), MGR (read-only + evidence download), others blocked (403).
+
+paths:
+  /api/v1/sales/quotes/{quote_code}/revise:
+    post:
+      summary: Tạo bản nháp DRAFT phiên bản mới kế thừa từ SENT / REJECTED / EXPIRED (SAL only)
+      parameters:
+        - name: quote_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: ApiResponse[QuoteDetail] bản DRAFT mới với parent_quote_code và version_number tăng
+        "400":
+          description: Nguồn là DRAFT hoặc yêu cầu đã có bản ACCEPTED / đơn hàng chốt
+        "403":
+          description: Sai vai trò (MGR/DSP/ADM/WHS/FIN bị chặn)
+        "404":
+          description: Không tìm thấy báo giá nguồn
+
+  /api/v1/sales/quotes/{quote_code}/feedback:
+    post:
+      summary: Ghi nhận phản hồi khách hàng (ACCEPTED / REJECTED) kèm nội dung hoặc tệp PDF/JPG/PNG (SAL only)
+      parameters:
+        - name: quote_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [outcome, contact_channel, version]
+              properties:
+                outcome:
+                  type: string
+                  enum: [ACCEPTED, REJECTED]
+                contact_channel:
+                  type: string
+                  enum: [PHONE, EMAIL, MEETING, OTHER]
+                version:
+                  type: integer
+                actual_feedback_at:
+                  type: string
+                feedback_content:
+                  type: string
+                evidence_file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: ApiResponse[QuoteDetail] đã cập nhật ACCEPTED/REJECTED kèm QuoteFeedbackItem
+        "400":
+          description: Vi phạm BR-04 (DRAFT/SUPERSEDED/EXPIRED/đã có ACCEPTED), khách INACTIVE, thiếu nội dung & file, hoặc file sai chuẩn NFR-07
+        "403":
+          description: MGR hoặc vai trò khác bị từ chối
+        "404":
+          description: Không tìm thấy báo giá
+        "409":
+          description: Xung đột phiên bản khi ghi phản hồi đồng thời
+
+  /api/v1/sales/quotes/{quote_code}/feedback/evidence:
+    get:
+      summary: Tải về tệp bằng chứng phản hồi báo giá (SAL + MGR, NFR-07)
+      parameters:
+        - name: quote_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Binary attachment stream với X-Content-Type-Options nosniff
+        "403":
+          description: Không thuộc vai trò SAL/MGR
+        "404":
+          description: Không tìm thấy báo giá hoặc không có tệp bằng chứng

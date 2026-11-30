@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Root Routing and Authentication Check Contract (007)
+  description: HTTP contract for root URL redirection, session verification, and cache-control headers.
+  version: 1.0.0
+
+paths:
+  /:
+    get:
+      summary: Root Entry Point
+      description: Evaluates active user session and redirects to /login if unauthenticated, or /dashboard if authenticated.
+      responses:
+        '303':
+          description: Redirects to target screen based on session state
+          headers:
+            Location:
+              schema:
+                type: string
+                enum: [/login, /dashboard]
+              description: Target URL for client redirection
+
+  /login:
+    get:
+      summary: Login View
+      description: Renders login form. If already authenticated, displays active session banner with option to proceed or switch accounts.
+      parameters:
+        - name: next
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Intended destination after successful login
+        - name: logged_out
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Flag indicating recent explicit logout
+      responses:
+        '200':
+          description: Login HTML interface rendered
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+            Cache-Control:
+              schema:
+                type: string
+                example: no-cache, no-store, must-revalidate
+
+  /logout:
+    get:
+      summary: Web User Logout
+      description: Invalidates active session cookie and redirects client to login screen.
+      responses:
+        '303':
+          description: Session cleared, redirects to login view
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /login?logged_out=true
+            Set-Cookie:
+              schema:
+                type: string
+                description: Clears freight_session cookie (max-age=0)

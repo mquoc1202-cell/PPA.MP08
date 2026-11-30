@@ -1,10 +1,19 @@
+from urllib.parse import urlencode
 from typing import Any, List, Optional
 from fastapi import FastAPI, Request, status, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.exceptions import RequestValidationError
 from src.core.logging import get_logger
 from src.core.templates import templates
-from src.core.security import AuthenticationRequiredError, PermissionDeniedError
+from src.core.security import (
+    AuthenticationRequiredError,
+    PasswordChangeRequiredError,
+    PermissionDeniedError,
+    get_current_user_optional,
+    sanitize_next_url,
+    apply_no_cache_headers,
+)
 
 logger = get_logger("exception_handler")
 
@@ -25,6 +34,12 @@ class BusinessRuleViolationError(DomainException):
 class ConflictError(DomainException):
     """Raised when an operation conflicts with existing state."""
     pass
+
+class RateLimitExceededError(DomainException):
+    """Raised when a public endpoint exceeds its configured request rate limit (NFR-12)."""
+    def __init__(self, message: str, retry_after_seconds: int = 600):
+        super().__init__(message)
+        self.retry_after_seconds = retry_after_seconds
 
 class ScheduleConflictError(ConflictError):
     """Raised when an operation conflicts with future or in-progress bookings."""
@@ -49,11 +64,37 @@ def register_exception_handlers(app: FastAPI) -> None:
                 content={
                     "success": False,
                     "data": None,
-                    "error": "Vui lòng đăng nhập để tiếp tục.",
-                    "meta": {}
+                    "error": str(exc),
+                    "meta": {"expired": bool(exc.expired)},
                 }
             )
-        return RedirectResponse(url=f"/login?next={exc.next_url}", status_code=status.HTTP_303_SEE_OTHER)
+        safe_next = sanitize_next_url(exc.next_url)
+        query_params = {}
+        if exc.expired:
+            query_params["expired"] = "true"
+        if safe_next and safe_next not in ["/", "/login", "/dashboard"]:
+            query_params["next"] = safe_next
+        target = f"/login?{urlencode(query_params)}" if query_params else "/login"
+        resp = RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
+        apply_no_cache_headers(resp)
+        return resp
+
+    @app.exception_handler(PasswordChangeRequiredError)
+    async def password_change_required_handler(request: Request, exc: PasswordChangeRequiredError):
+        is_api = request.url.path.startswith("/api/") or "application/json" in request.headers.get("accept", "")
+        if is_api:
+            return JSONResponse(
+                status_code=status.HTTP_403_FORBIDDEN,
+                content={
+                    "success": False,
+                    "data": None,
+                    "error": exc.message,
+                    "meta": {"must_change_password": True},
+                },
+            )
+        resp = RedirectResponse(url="/change-password", status_code=status.HTTP_303_SEE_OTHER)
+        apply_no_cache_headers(resp)
+        return resp
 
     @app.exception_handler(PermissionDeniedError)
     async def permission_denied_handler(request: Request, exc: PermissionDeniedError):
@@ -68,29 +109,35 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "meta": {}
                 }
             )
-        return templates.TemplateResponse(
+        live_user = get_current_user_optional(request)
+        resp = templates.TemplateResponse(
             request=request,
             name="error/403.html",
             context={
                 "error_message": exc.message,
-                "current_user": request.session.get("current_user")
+                "current_user": live_user,
             },
             status_code=status.HTTP_403_FORBIDDEN
         )
+        apply_no_cache_headers(resp)
+        return resp
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):
         is_api = request.url.path.startswith("/api/") or "application/json" in request.headers.get("accept", "")
         if not is_api:
             if exc.status_code == status.HTTP_401_UNAUTHORIZED:
-                return RedirectResponse(url=f"/login?next={request.url.path}", status_code=status.HTTP_303_SEE_OTHER)
+                safe_next = sanitize_next_url(request.url.path)
+                target = f"/login?{urlencode({'next': safe_next})}" if safe_next not in ["/", "/login", "/dashboard"] else "/login"
+                return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
             if exc.status_code == status.HTTP_403_FORBIDDEN:
+                live_user = get_current_user_optional(request)
                 return templates.TemplateResponse(
                     request=request,
                     name="error/403.html",
                     context={
                         "error_message": exc.detail,
-                        "current_user": request.session.get("current_user")
+                        "current_user": live_user,
                     },
                     status_code=status.HTTP_403_FORBIDDEN
                 )
@@ -158,6 +205,20 @@ def register_exception_handlers(app: FastAPI) -> None:
             }
         )
 
+    @app.exception_handler(RateLimitExceededError)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceededError):
+        logger.warning(f"Rate limit exceeded on {request.url.path}: {exc.message}")
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+            content={
+                "success": False,
+                "data": None,
+                "error": exc.message,
+                "meta": {"retry_after_seconds": exc.retry_after_seconds},
+            }
+        )
+
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):
         first_error = exc.errors()[0] if exc.errors() else {}
@@ -169,7 +230,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             content={
                 "success": False,
-                "data": {"validation_errors": exc.errors()},
+                "data": {"validation_errors": jsonable_encoder(exc.errors())},
                 "error": error_detail,
                 "meta": {}
             }

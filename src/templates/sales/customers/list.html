@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Quản Lý Hồ Sơ Khách Hàng (SAL-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">SAL-01 • QUẢN LÝ HỒ SƠ KHÁCH HÀNG</span>
+            <h1 class="h3 fw-bold mb-0">Danh Mục Khách Hàng</h1>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <a href="/sales/customers/create" class="btn btn-primary">
+            <i class="bi bi-person-plus-fill me-1"></i> Thêm Khách Hàng Mới
+        </a>
+        {% else %}
+        <span class="badge bg-info text-dark">Chế Độ Chỉ Đọc ({{ current_user.role }})</span>
+        {% endif %}
+    </div>
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-body p-3 p-md-4">
+            <form method="get" action="/sales/customers" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_customer_type">Loại khách hàng</label>
+                    <select class="form-select form-select-sm" id="filter_customer_type" name="customer_type">
+                        <option value="">-- Tất cả --</option>
+                        <option value="BUSINESS" {% if filter_customer_type == 'BUSINESS' %}selected{% endif %}>Doanh nghiệp (BUSINESS)</option>
+                        <option value="INDIVIDUAL" {% if filter_customer_type == 'INDIVIDUAL' %}selected{% endif %}>Cá nhân (INDIVIDUAL)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_status">Trạng thái</label>
+                    <select class="form-select form-select-sm" id="filter_status" name="status">
+                        <option value="">-- Tất cả --</option>
+                        <option value="ACTIVE" {% if filter_status == 'ACTIVE' %}selected{% endif %}>ACTIVE (Đang hoạt động)</option>
+                        <option value="INACTIVE" {% if filter_status == 'INACTIVE' %}selected{% endif %}>INACTIVE (Ngừng hoạt động)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="filter_search">Tìm theo mã, tên, người liên hệ, SĐT hoặc email</label>
+                    <input type="text" class="form-control form-control-sm" id="filter_search" name="search" value="{{ filter_search or '' }}" placeholder="Ví dụ: CUS-, 0912345678, Công ty...">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                        <i class="bi bi-search me-1"></i> Tìm
+                    </button>
+                    <a href="/sales/customers" class="btn btn-outline-secondary btn-sm">Xóa</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã KH</th>
+                        <th>Loại</th>
+                        <th>Tên Khách Hàng / Tổ Chức</th>
+                        <th>Người Liên Hệ</th>
+                        <th>Điện Thoại &amp; Email</th>
+                        <th>Trạng Thái</th>
+                        <th class="text-end pe-3">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                    {% for c in items %}
+                    <tr>
+                        <td class="fw-bold text-primary">{{ c.customer_code }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ c.customer_type }}</span></td>
+                        <td class="fw-semibold">{{ c.name }}</td>
+                        <td>{{ c.contact_name }}</td>
+                        <td class="small">
+                            <div class="fw-semibold">{{ c.phone_normalized }}</div>
+                            {% if c.email %}
+                            <div class="text-muted">{{ c.email }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if c.status == 'ACTIVE' %}
+                            <span class="badge bg-success">ACTIVE</span>
+                            {% else %}
+                            <span class="badge bg-secondary">INACTIVE</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a href="/sales/customers/{{ c.id }}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye me-1"></i> Chi Tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            Chưa có dữ liệu khách hàng nào hoặc không khớp bộ lọc.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if total_pages > 1 %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Tổng: <strong>{{ total_items }}</strong> khách hàng</span>
+            <nav aria-label="Customer pagination">
+                <ul class="pagination pagination-sm mb-0">
+                    {% for p in range(1, total_pages + 1) %}
+                    <li class="page-item {% if p == page %}active{% endif %}">
+                        <a class="page-link" href="/sales/customers?page={{ p }}&status={{ filter_status or '' }}&customer_type={{ filter_customer_type or '' }}&search={{ filter_search or '' }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

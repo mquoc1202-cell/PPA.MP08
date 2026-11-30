@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Sửa Nháp {{ quote_code }}{% else %}Lập Báo Giá Nháp (SAL-04){% endif %} - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">SAL-04 • BÁO GIÁ DỊCH VỤ (BR-02 / BR-03 / TPL-SAL-001)</span>
+            <h1 class="h3 fw-bold mb-0">{% if is_edit %}Chỉnh Sửa Bản Nháp {{ quote_code }}{% else %}Khởi Tạo Bản Nháp Báo Giá (DRAFT){% endif %}</h1>
+        </div>
+        <a href="{% if is_edit %}/sales/quotes/{{ quote_code }}{% else %}/sales/quotes{% endif %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Quay lại
+        </a>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% if is_edit %}/sales/quotes/{{ quote_code }}/edit{% else %}/sales/quotes/create{% endif %}" class="card border shadow-sm">
+        {% if is_edit %}
+        <input type="hidden" name="version" value="{{ form_data.get('version', detail.version) }}">
+        {% endif %}
+        <div class="card-body p-4">
+            <div class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold" for="request_code">Yêu cầu dịch vụ nguồn (CLARIFYING / QUOTING + Khách ACTIVE) <span class="text-danger">*</span></label>
+                    {% if is_edit %}
+                    <input type="text" class="form-control bg-light" id="request_code" value="{{ detail.request_code }} — {{ detail.customer_name }} ({{ detail.service_type }})" readonly>
+                    {% else %}
+                    <select class="form-select" id="request_code" name="request_code" required>
+                        <option value="">-- Chọn yêu cầu đủ điều kiện --</option>
+                        {% for req in eligible_requests %}
+                        <option value="{{ req.request_code }}" {% if form_data.get('request_code') == req.request_code %}selected{% endif %}>
+                            {{ req.request_code }} • {{ req.service_type }} • {{ req.customer_name }} ({{ req.attached_customer_code }})
+                        </option>
+                        {% endfor %}
+                        {% if form_data.get('request_code') and form_data.get('request_code') not in eligible_requests|map(attribute='request_code')|list %}
+                        <option value="{{ form_data.get('request_code') }}" selected>{{ form_data.get('request_code') }}</option>
+                        {% endif %}
+                    </select>
+                    <div class="form-text text-muted">Loại dịch vụ và khách hàng được khóa tự động khớp yêu cầu (BR-02).</div>
+                    {% endif %}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold" for="valid_until">Ngày hết hiệu lực <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" id="valid_until" name="valid_until" value="{{ form_data.get('valid_until', '') }}" required>
+                    <div class="form-text text-muted">Tính đến 23:59:59 (Asia/Ho_Chi_Minh) theo BR-04.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="expected_schedule_summary">Thời gian thực hiện dự kiến <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="expected_schedule_summary" name="expected_schedule_summary" maxlength="300" value="{{ form_data.get('expected_schedule_summary', '') }}" placeholder="Ví dụ: Giao nhận dự kiến 01/12/2026 - 02/12/2026" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="scope_summary">Phạm vi công việc báo giá <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="scope_summary" name="scope_summary" rows="2" maxlength="1000" required placeholder="Mô tả tuyến, phương tiện, quy cách bốc xếp hoặc lưu kho...">{{ form_data.get('scope_summary', '') }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold" for="conditions">Điều kiện thương mại &amp; thanh toán <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="conditions" name="conditions" rows="2" maxlength="2000" required placeholder="Ví dụ: Giá chưa gồm VAT, thanh toán trong 15 ngày kể từ khi giao chứng từ...">{{ form_data.get('conditions', '') }}</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold" for="internal_notes">Ghi chú nội bộ (Ẩn khỏi PDF khách hàng &amp; PUB-04)</label>
+                    <input type="text" class="form-control" id="internal_notes" name="internal_notes" maxlength="2000" value="{{ form_data.get('internal_notes', '') }}" placeholder="Ghi chú chiết khấu nội bộ hoặc lưu ý điều phối...">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 fw-bold text-uppercase mb-0">Bảng Dòng Phí Chi Tiết (VND — BR-03) <span class="text-danger">*</span></h2>
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addQuoteLineRow()">
+                    <i class="bi bi-plus-lg"></i> Thêm dòng phí
+                </button>
+            </div>
+            <div class="table-responsive border mb-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:30%">Hạng mục phí <span class="text-danger">*</span></th>
+                            <th style="width:12%">ĐVT <span class="text-danger">*</span></th>
+                            <th style="width:14%">Số lượng (&gt; 0) <span class="text-danger">*</span></th>
+                            <th style="width:18%">Đơn giá VND (&ge; 0) <span class="text-danger">*</span></th>
+                            <th style="width:20%">Ghi chú dòng</th>
+                            <th style="width:6%" class="text-end">Xóa</th>
+                        </tr>
+                    </thead>
+                    <tbody id="quote_lines_body">
+                        {% for l in lines %}
+                        <tr class="quote-line-row">
+                            <td><input type="text" class="form-control form-control-sm" name="line_desc" value="{{ l.description }}" placeholder="Cước vận chuyển chính" required></td>
+                            <td><input type="text" class="form-control form-control-sm" name="line_unit" value="{{ l.unit }}" placeholder="Chuyến" required></td>
+                            <td><input type="number" step="0.01" min="0.0001" class="form-control form-control-sm" name="line_qty" value="{{ l.quantity }}" required></td>
+                            <td><input type="number" step="1" min="0" class="form-control form-control-sm" name="line_price" value="{{ l.unit_price_vnd }}" required></td>
+                            <td><input type="text" class="form-control form-control-sm" name="line_notes" value="{{ l.notes or '' }}" placeholder="Tùy chọn"></td>
+                            <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeLineRow(this)"><i class="bi bi-trash"></i></button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="form-text text-muted mb-3">
+                Thành tiền từng dòng được backend làm tròn chính xác đến đồng; tổng báo giá là tổng các dòng đã làm tròn và chưa tự động cộng VAT (BR-03).
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                <a href="{% if is_edit %}/sales/quotes/{{ quote_code }}{% else %}/sales/quotes{% endif %}" class="btn btn-outline-secondary">Hủy</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save me-1"></i> {% if is_edit %}Lưu Cập Nhật Nháp{% else %}Lưu Bản Nháp (DRAFT){% endif %}
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function addQuoteLineRow() {
+    var body = document.getElementById('quote_lines_body');
+    var tr = document.createElement('tr');
+    tr.className = 'quote-line-row';
+    tr.innerHTML = '<td><input type="text" class="form-control form-control-sm" name="line_desc" placeholder="Hạng mục phí *" required></td>'
+        + '<td><input type="text" class="form-control form-control-sm" name="line_unit" value="Chuyến" required></td>'
+        + '<td><input type="number" step="0.01" min="0.0001" class="form-control form-control-sm" name="line_qty" value="1" required></td>'
+        + '<td><input type="number" step="1" min="0" class="form-control form-control-sm" name="line_price" value="0" required></td>'
+        + '<td><input type="text" class="form-control form-control-sm" name="line_notes" placeholder="Tùy chọn"></td>'
+        + '<td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" onclick="removeLineRow(this)"><i class="bi bi-trash"></i></button></td>';
+    body.appendChild(tr);
+}
+function removeLineRow(btn) {
+    var rows = document.querySelectorAll('.quote-line-row');
+    if (rows.length > 1) {
+        btn.closest('tr').remove();
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Chứng Từ Điều Chỉnh {{ adj.adjustment_code }} (WHS-05) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-adjustments" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Về hàng đợi điều chỉnh
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">Chứng Từ Điều Chỉnh: {{ adj.adjustment_code }}</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/warehouse-inventory/{{ adj.lot_code }}" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-table me-1"></i> Đối Chiếu Tồn Lô (WHS-04)
+            </a>
+            <span class="badge rounded-0 {% if adj.status == 'POSTED' %}bg-success{% elif adj.status == 'PENDING' %}bg-warning text-dark{% else %}bg-secondary{% endif %} fs-6">
+                {{ adj.status }}
+            </span>
+        </div>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success rounded-0 border small mb-3"><i class="bi bi-check-circle me-1"></i> {{ success_message }}</div>
+    {% endif %}
+    {% if error_message %}
+    <div class="alert alert-danger rounded-0 border small mb-3"><i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}</div>
+    {% endif %}
+
+    <div class="card rounded-0 border shadow-sm mb-4 whs-adj-reveal">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-file-earmark-check me-1 text-primary"></i> Thông Tin Chứng Từ &amp; Đối Chiếu Nguồn (BR-12)
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small mb-3">
+                <div class="col-md-3"><strong>Mã Lô:</strong> <a href="/warehouse-lots/{{ adj.lot_code }}">{{ adj.lot_code }}</a></div>
+                <div class="col-md-3"><strong>Đơn Kho:</strong> {{ adj.order_code or '-' }} ({{ adj.order_status or '-' }})</div>
+                <div class="col-md-3"><strong>Loại Điều Chỉnh:</strong> {{ adj.adjustment_type_label }}</div>
+                <div class="col-md-3"><strong>Phiếu Nguồn (Bất Biến):</strong> <a href="{{ adj.source_receipt_url }}" class="fw-bold">{{ adj.source_receipt_code }}</a></div>
+                <div class="col-md-3"><strong>Dòng Hàng:</strong> {{ adj.item_code }} — {{ adj.item_description }}</div>
+                <div class="col-md-3"><strong>Đơn Vị Đếm:</strong> {{ adj.counting_unit }}</div>
+                <div class="col-md-3">
+                    <strong>Số Lượng Đề Nghị:</strong>
+                    <span class="badge rounded-0 {% if adj.adjustment_type == 'INBOUND_DECREASE' %}bg-danger{% else %}bg-primary{% endif %}">
+                        {{ adj.stock_delta_display }} {{ adj.counting_unit }}
+                    </span>
+                </div>
+                <div class="col-md-3"><strong>Người Đề Nghị:</strong> {{ adj.requested_by_username }} ({{ adj.requested_at_display }})</div>
+                <div class="col-md-12"><strong>Lý Do Đề Nghị:</strong> {{ adj.reason }}</div>
+                <div class="col-md-12">
+                    <strong>Bằng Chứng Đính Kèm:</strong>
+                    {% if adj.has_evidence %}
+                    <a href="/warehouse-adjustments/{{ adj.adjustment_code }}/evidence" target="_blank" class="btn btn-outline-secondary rounded-0 btn-sm ms-1">
+                        <i class="bi bi-download me-1"></i> {{ adj.evidence_filename }}
+                    </a>
+                    {% else %}
+                    <span class="text-muted">Không có tệp đính kèm</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="row g-2 bg-light border p-3 small">
+                <div class="col-md-3"><strong>SL Gốc Trên Phiếu Nguồn:</strong> {{ adj.source_original_quantity }} {{ adj.counting_unit }}</div>
+                <div class="col-md-3"><strong>Tổng Đã Duyệt Trước Đó:</strong> {{ adj.source_already_adjusted_quantity }} {{ adj.counting_unit }}</div>
+                <div class="col-md-3"><strong>Còn Được Điều Chỉnh (Nguồn):</strong> {{ adj.source_remaining_adjustable_quantity }} {{ adj.counting_unit }}</div>
+                <div class="col-md-3"><strong>Tồn Hiện Tại Lô (Dòng):</strong> <span class="fw-bold text-primary">{{ adj.current_lot_stock_quantity }} {{ adj.counting_unit }}</span></div>
+            </div>
+        </div>
+    </div>
+
+    {% if adj.status != 'PENDING' %}
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-person-check me-1 text-primary"></i> Quyết Định Phê Duyệt Của Quản Lý (MGR)
+        </div>
+        <div class="card-body small">
+            <div class="row g-2">
+                <div class="col-md-4"><strong>Kết Quả:</strong> <span class="badge rounded-0 {% if adj.status == 'POSTED' %}bg-success{% else %}bg-secondary{% endif %}">{{ adj.status }}</span></div>
+                <div class="col-md-4"><strong>Người Quyết Định:</strong> {{ adj.decided_by_username or '-' }}</div>
+                <div class="col-md-4"><strong>Thời Điểm:</strong> {{ adj.decided_at_display or '-' }}</div>
+                <div class="col-md-12"><strong>Ghi Chú / Lý Do Quyết Định:</strong> {{ adj.decision_note or '-' }}</div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if current_user.role == 'MGR' and adj.can_approve %}
+    <div class="card rounded-0 border shadow-sm">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-gavel me-1 text-primary"></i> Phê Duyệt Hoặc Từ Chối (Chỉ Quản Lý — MGR)
+        </div>
+        <div class="card-body row g-3">
+            <div class="col-md-6">
+                <form method="post" action="/warehouse-adjustments/{{ adj.adjustment_code }}/approve" class="border p-3 bg-light">
+                    <input type="hidden" name="version" value="{{ adj.version }}">
+                    <div class="mb-2">
+                        <label for="approve_note" class="form-label small fw-semibold">Ghi Chú Phê Duyệt (Tùy chọn)</label>
+                        <input type="text" id="approve_note" name="decision_note" class="form-control rounded-0 form-control-sm" placeholder="VD: Đã đối chiếu chứng từ thực tế">
+                    </div>
+                    <button type="submit" class="btn btn-success rounded-0 btn-sm fw-semibold w-100">
+                        <i class="bi bi-check2-circle me-1"></i> Chấp Nhận &amp; Cập Nhật Tồn Kho (POSTED)
+                    </button>
+                </form>
+            </div>
+            <div class="col-md-6">
+                <form method="post" action="/warehouse-adjustments/{{ adj.adjustment_code }}/reject" class="border p-3 bg-light">
+                    <input type="hidden" name="version" value="{{ adj.version }}">
+                    <div class="mb-2">
+                        <label for="reject_note" class="form-label small fw-semibold">
+                            Lý Do Từ Chối <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" id="reject_note" name="decision_note" value="{{ decision_note_value or '' }}" class="form-control rounded-0 form-control-sm" required minlength="3" placeholder="Bắt buộc nhập lý do từ chối...">
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger rounded-0 btn-sm fw-semibold w-100">
+                        <i class="bi bi-x-circle me-1"></i> Từ Chối Đề Nghị (REJECTED)
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-adj-reveal", { y: 10, opacity: 0, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

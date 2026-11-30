@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Tạo Nội Dung Website Mới (CMS) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">PUB-05 • TẠO MỚI NỘI DUNG</span>
+            <h1 class="h3 fw-bold mb-0">Thêm Trang Nội Dung Công Khai</h1>
+        </div>
+        <a href="/admin/public-contents" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Quay Lại Danh Sách
+        </a>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="card border shadow-sm">
+        <div class="card-body p-4">
+            <form method="post" action="/admin/public-contents/create">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="slug">Đường dẫn định danh (Slug) <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="slug" name="slug" value="{{ form_data.get('slug', '') }}" placeholder="vi-du-trang-moi" required>
+                        <div class="form-text text-muted">Chỉ gồm chữ thường không dấu, số và dấu gạch ngang (-).</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="page_type">Loại trang <span class="text-danger">*</span></label>
+                        <select class="form-select" id="page_type" name="page_type" required>
+                            {% for pt in page_types %}
+                            <option value="{{ pt }}" {% if form_data.get('page_type', 'CUSTOM') == pt %}selected{% endif %}>{{ pt }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text text-muted">Chọn phân loại vị trí hiển thị trên website.</div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold" for="service_code">Mã dịch vụ</label>
+                        <select class="form-select" id="service_code" name="service_code">
+                            <option value="">(Không áp dụng)</option>
+                            {% for sc in service_codes %}
+                            <option value="{{ sc }}" {% if form_data.get('service_code') == sc %}selected{% endif %}>{{ sc }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold" for="status">Trạng thái <span class="text-danger">*</span></label>
+                        <select class="form-select" id="status" name="status" required>
+                            {% for st in statuses %}
+                            <option value="{{ st }}" {% if form_data.get('status', 'DRAFT') == st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-10">
+                        <label class="form-label fw-semibold" for="title">Tiêu đề trang <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="title" name="title" maxlength="200" value="{{ form_data.get('title', '') }}" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold" for="sort_order">Thứ tự</label>
+                        <input type="number" class="form-control" id="sort_order" name="sort_order" min="0" max="9999" value="{{ form_data.get('sort_order', 0) }}">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="summary">Tóm tắt ngắn</label>
+                        <input type="text" class="form-control" id="summary" name="summary" maxlength="500" value="{{ form_data.get('summary', '') }}">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-semibold" for="body_html">Nội dung chi tiết (HTML an toàn NFR-12) <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="body_html" name="body_html" rows="6" required>{{ form_data.get('body_html', '') }}</textarea>
+                        <div class="form-text text-muted">Hỗ trợ thẻ định dạng cơ bản (&lt;p&gt;, &lt;strong&gt;, &lt;ul&gt;, &lt;li&gt;, &lt;a&gt;); mọi thẻ script/XSS tự động bị loại bỏ.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="reference_price_note">Ghi chú giá tham khảo</label>
+                        <input type="text" class="form-control" id="reference_price_note" name="reference_price_note" maxlength="500" value="{{ form_data.get('reference_price_note', '') }}">
+                        <div class="form-text text-muted">Giá hiển thị luôn kèm lưu ý chỉ mang tính tham khảo (không phải báo giá cam kết).</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="metadata_json">Dữ liệu cấu trúc JSON (tùy chọn)</label>
+                        <textarea class="form-control" id="metadata_json" name="metadata_json" rows="2">{{ form_data.get('metadata_json', '') }}</textarea>
+                    </div>
+
+                    <div class="col-12 pt-2 border-top">
+                        <div class="fw-bold small text-muted mb-2">Cấu hình kênh liên hệ (áp dụng khi loại trang là CONTACT — bắt buộc còn ít nhất 1 kênh)</div>
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <input type="text" class="form-control form-control-sm" name="contact_hotline" placeholder="Hotline (VD: 1900 1088)" value="{{ form_data.get('contact_hotline', '') }}">
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control form-control-sm" name="contact_email" placeholder="Email liên hệ" value="{{ form_data.get('contact_email', '') }}">
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control form-control-sm" name="contact_address" placeholder="Địa chỉ công ty" value="{{ form_data.get('contact_address', '') }}">
+                            </div>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control form-control-sm" name="contact_working_hours" placeholder="Giờ làm việc" value="{{ form_data.get('contact_working_hours', '') }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="/admin/public-contents" class="btn btn-outline-secondary">Hủy</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1"></i> Lưu Nội Dung Mới
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

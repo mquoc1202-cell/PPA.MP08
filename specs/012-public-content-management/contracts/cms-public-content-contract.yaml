@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Public Website Content Management CMS API & SSR Contract (PUB-05)
+  version: 1.0.0
+  description: >
+    Hợp đồng giao diện quản trị nội dung công khai nội bộ (CMS) chỉ dành cho vai trò ADM (NFR-01).
+    Bảo toàn ServiceRequest khi ẩn nội dung (BR-16), chặn ẩn trang dịch vụ PUBLISHED cuối cùng hoặc xóa
+    phương thức liên hệ cuối cùng, làm sạch HTML XSS (NFR-12), hỗ trợ Preview và Audit Log (BR-17).
+
+paths:
+  /admin/public-contents:
+    get:
+      summary: Màn hình danh sách nội dung CMS (SSR, ADM only, lọc & phân trang NFR-06)
+      tags: ["CMS Web (PUB-05)"]
+      parameters:
+        - name: page_type
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [DRAFT, PUBLISHED, HIDDEN] }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+      responses:
+        "200": { description: Render danh sách CMS (Cache-Control no-store). }
+        "303": { description: Chuyển hướng /login khi chưa đăng nhập. }
+        "403": { description: Từ chối tài khoản không có vai trò ADM (DSP/SAL/MGR). }
+
+  /admin/public-contents/create:
+    get:
+      summary: Biểu mẫu tạo mới nội dung công khai (SSR, ADM only)
+      responses:
+        "200": { description: Render form tạo mới. }
+    post:
+      summary: Lưu nội dung công khai mới (SSR, ADM only)
+      responses:
+        "303": { description: Tạo thành công, chuyển tới chi tiết nội dung. }
+        "400": { description: Lỗi hợp lệ / vi phạm NFR-12 / trùng slug (giữ nguyên giá trị đã nhập). }
+
+  /admin/public-contents/{content_id}:
+    get:
+      summary: Chi tiết, biểu mẫu chỉnh sửa & lịch sử BR-17 của nội dung (SSR, ADM only)
+      responses:
+        "200": { description: Render chi tiết & form chỉnh sửa kèm audit trail. }
+        "404": { description: Không tìm thấy nội dung. }
+
+  /admin/public-contents/{content_id}/edit:
+    post:
+      summary: Lưu cập nhật nội dung công khai (SSR, ADM only)
+      responses:
+        "303": { description: Lưu thành công kèm bản ghi audit BR-17. }
+        "400": { description: Vi phạm nghiệp vụ (ẩn dịch vụ cuối / xóa liên hệ cuối / trùng slug), giữ nguyên form. }
+
+  /admin/public-contents/{content_id}/status:
+    post:
+      summary: Chuyển nhanh trạng thái DRAFT / PUBLISHED / HIDDEN (SSR, ADM only)
+      responses:
+        "303": { description: Cập nhật trạng thái thành công. }
+        "400": { description: Bị chặn do là trang dịch vụ PUBLISHED cuối cùng hoặc trang CONTACT cuối cùng. }
+
+  /admin/public-contents/{content_id}/preview:
+    get:
+      summary: Xem trước hiển thị công khai nội dung DRAFT/HIDDEN/PUBLISHED (SSR, ADM only)
+      responses:
+        "200": { description: Render bản xem trước sạch XSS (NFR-12) với cảnh báo nội bộ ADM. }
+        "403": { description: Chặn mọi vai trò khác ADM. }
+
+  /api/v1/admin/public-contents:
+    get:
+      summary: Danh sách nội dung CMS có lọc & phân trang (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "200": { description: ApiResponse danh sách CmsContentSummary kèm meta phân trang. }
+        "401": { description: Chưa đăng nhập. }
+        "403": { description: Không đủ quyền ADM (DSP/SAL/MGR bị chặn). }
+    post:
+      summary: Tạo mới nội dung CMS (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "201": { description: Trả về CmsContentDetail đã làm sạch HTML & ghi nhận audit CREATED. }
+        "400": { description: Lỗi nghiệp vụ / trùng slug / thiếu kênh liên hệ khi PUBLISHED. }
+        "401": { description: Chưa đăng nhập. }
+        "403": { description: Không đủ quyền ADM. }
+
+  /api/v1/admin/public-contents/{content_id}:
+    get:
+      summary: Xem chi tiết nội dung CMS kèm lịch sử audit BR-17 (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "200": { description: Trả về CmsContentDetail. }
+        "403": { description: Không đủ quyền ADM. }
+        "404": { description: Không tìm thấy nội dung. }
+    put:
+      summary: Cập nhật toàn bộ nội dung CMS (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "200": { description: Trả về CmsContentDetail đã cập nhật & ghi audit BR-17. }
+        "400": { description: Lỗi nghiệp vụ (ẩn dịch vụ cuối, xóa kênh liên hệ cuối, trùng slug). }
+        "403": { description: Không đủ quyền ADM. }
+        "404": { description: Không tìm thấy nội dung. }
+
+  /api/v1/admin/public-contents/{content_id}/status:
+    patch:
+      summary: Chuyển đổi trạng thái DRAFT / PUBLISHED / HIDDEN (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "200": { description: Cập nhật trạng thái thành công & ghi audit BR-17. }
+        "400": { description: Chặn ẩn trang dịch vụ/liên hệ cuối cùng. }
+        "403": { description: Không đủ quyền ADM. }
+
+  /api/v1/admin/public-contents/{content_id}/preview:
+    get:
+      summary: Xem trước dữ liệu hiển thị công khai đã làm sạch cho ADM (ADM only)
+      tags: ["CMS Admin API (PUB-05)"]
+      responses:
+        "200": { description: Trả về CmsContentPreview gồm PublicContentView đã khử script NFR-12. }
+        "403": { description: Không đủ quyền ADM. }
+        "404": { description: Không tìm thấy nội dung. }

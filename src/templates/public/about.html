@@ -1,0 +1,56 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="row g-4">
+        <div class="col-lg-8 gsap-reveal">
+            <span class="overline text-primary d-block mb-2">HỒ SƠ CÔNG TY (ORG-COM-001)</span>
+            <h1 class="h2 fw-bold mb-3">{{ page.title }}</h1>
+            {% if page.summary %}
+            <p class="lead text-muted mb-4" style="font-weight: 300;">{{ page.summary }}</p>
+            {% endif %}
+            <div class="public-card p-4 mb-4">
+                {{ page.body_html | safe }}
+            </div>
+            {% if page.metadata.get("scope_notes") %}
+            <div class="public-card p-4">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-shield-check text-primary me-2"></i>Lưu Ý Phạm Vi Dịch Vụ</h2>
+                <ul class="mb-0 small text-muted">
+                    {% for note in page.metadata.get("scope_notes", []) %}
+                    <li class="mb-1">{{ note }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        <div class="col-lg-4 gsap-reveal">
+            <div class="public-card p-4 mb-3">
+                <span class="overline text-primary d-block mb-2">THÔNG TIN CHUNG</span>
+                <div class="mb-3">
+                    <div class="small text-muted">Đơn vị</div>
+                    <div class="fw-semibold">{{ page.metadata.get("company_name", "Freight Logistics") }}</div>
+                </div>
+                <div class="mb-3">
+                    <div class="small text-muted">Đồng tiền giao dịch</div>
+                    <div class="fw-semibold">{{ page.metadata.get("currency", "VND") }}</div>
+                </div>
+                <div class="mb-0">
+                    <div class="small text-muted">Giờ phục vụ</div>
+                    <div class="fw-semibold">{{ page.metadata.get("operating_hours", "Asia/Ho_Chi_Minh") }}</div>
+                </div>
+            </div>
+            <div class="public-card p-4">
+                <h2 class="h6 fw-bold mb-2">Khám Phá Thêm</h2>
+                <div class="d-grid gap-2">
+                    <a href="/services" class="btn btn-sm btn-primary">Danh Sách 3 Dịch Vụ</a>
+                    <a href="/fleet" class="btn btn-sm btn-outline-dark">Loại Xe &amp; Tải Trọng Tham Khảo</a>
+                    <a href="/warehouse" class="btn btn-sm btn-outline-dark">Thông Tin Kho Trung Chuyển</a>
+                    <a href="/contact" class="btn btn-sm btn-outline-secondary">Liên Hệ Tư Vấn</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

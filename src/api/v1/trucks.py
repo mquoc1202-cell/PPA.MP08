@@ -31,6 +31,7 @@ def list_trucks(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     service: TruckService = Depends(get_truck_service),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     items, total = service.list_trucks(status=status, search=search, page=page, page_size=page_size)
     data = [TruckDetailResponse.model_validate(t) for t in items]
@@ -58,6 +59,7 @@ def create_truck(
 def get_truck(
     id: int,
     service: TruckService = Depends(get_truck_service),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     truck = service.get_truck_by_id(id)
     return ApiResponse(

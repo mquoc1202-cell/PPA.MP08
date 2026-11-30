@@ -63,6 +63,7 @@ def list_trips(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """List trips with optional filter and search."""
     repo = TripRepository(db)
@@ -110,6 +111,7 @@ def create_trip(
 def get_trip(
     id: int,
     db: Session = Depends(get_db),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Get trip details by ID."""
     repo = TripRepository(db)
@@ -194,7 +196,7 @@ def record_trip_departure(
 def get_trip_events(
     id: int,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Get audit timeline events for trip."""
     repo = TripRepository(db)
@@ -262,7 +264,7 @@ def complete_trip(
 def get_trip_evidence(
     id: int,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Get list of POD evidence documents for a trip."""
     repo = TripRepository(db)
@@ -329,7 +331,7 @@ def download_evidence(
     id: int,
     evidence_id: int,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Download or view evidence document."""
     evidence_repo = TripEvidenceRepository(db)
@@ -356,7 +358,7 @@ def get_incident_service(db: Session = Depends(get_db)) -> IncidentService:
 def get_trip_issues(
     id: int,
     db: Session = Depends(get_db),
-    current_user: UserSession = Depends(get_current_user),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     """Get all issues for a trip."""
     repo = TripRepository(db)
