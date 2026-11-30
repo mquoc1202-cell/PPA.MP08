@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Public Service Request Intake (PUB-02) Contract
+  version: 1.0.0
+  description: >
+    Hợp đồng giao diện web và REST API cho chức năng gửi yêu cầu dịch vụ công khai (PUB-02).
+    Không yêu cầu đăng nhập (vai trò GST). Áp dụng idempotency theo submission_key,
+    rate limit 5 yêu cầu/IP/10 phút (NFR-12) và chuẩn hóa đầu vào theo BR-02/BR-07/BR-10.
+paths:
+  /requests/new:
+    get:
+      summary: Hiển thị biểu mẫu gửi yêu cầu dịch vụ công khai
+      parameters:
+        - name: service
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+          description: Loại dịch vụ được chọn sẵn khi điều hướng từ PUB-01
+      responses:
+        "200":
+          description: HTML biểu mẫu gửi yêu cầu kèm submission_key mới và thông tin sử dụng dữ liệu (POL-COM-001)
+    post:
+      summary: Gửi yêu cầu dịch vụ mới qua web form
+      description: >
+        Kiểm tra hợp lệ dữ liệu chung và trường riêng theo dịch vụ (BR-02), xác nhận consent,
+        chống gửi trùng theo submission_key, và giới hạn 5 yêu cầu/IP/10 phút (NFR-12).
+      responses:
+        "303":
+          description: Tiếp nhận thành công (hoặc trùng submission_key), lưu mã yêu cầu vào session và chuyển tới /requests/confirmation
+        "400":
+          description: Dữ liệu không hợp lệ hoặc chưa tích xác nhận sử dụng dữ liệu — render lại form với lỗi từng trường và giữ nguyên giá trị đã nhập
+        "429":
+          description: Vượt quá 5 yêu cầu mới/IP trong 10 phút — render lại form kèm thông báo thử lại sau và giữ nguyên dữ liệu đã nhập
+
+  /requests/confirmation:
+    get:
+      summary: Hiển thị màn hình xác nhận đã tiếp nhận yêu cầu
+      description: >
+        Đọc mã yêu cầu vừa gửi từ signed session (không lộ request_code trên URL).
+        Hiển thị mã yêu cầu, thời điểm tiếp nhận (Asia/Ho_Chi_Minh), tóm tắt nhu cầu và phân biệt đã tiếp nhận với đã giữ xe/chốt giá.
+      responses:
+        "200":
+          description: HTML màn hình kết quả tiếp nhận yêu cầu
+        "303":
+          description: Không có phiên vừa gửi -> chuyển về /requests/new
+
+  /api/v1/public/requests:
+    post:
+      summary: REST API gửi yêu cầu dịch vụ công khai (JSON)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - service_type
+                - customer_name
+                - contact_name
+                - phone
+                - consent_accepted
+                - submission_key
+              properties:
+                service_type:
+                  type: string
+                  enum: [FREIGHT, RENTAL, WAREHOUSE]
+                customer_name:
+                  type: string
+                contact_name:
+                  type: string
+                phone:
+                  type: string
+                email:
+                  type: string
+                  nullable: true
+                notes:
+                  type: string
+                  nullable: true
+                consent_accepted:
+                  type: boolean
+                submission_key:
+                  type: string
+      responses:
+        "201":
+          description: Tạo mới thành công — trả ApiResponse chứa PublicServiceRequestReceipt
+        "200":
+          description: Gửi lặp cùng submission_key — trả cùng kết quả không tạo bản ghi đôi
+        "400":
+          description: Dữ liệu không hợp lệ hoặc thiếu xác nhận dữ liệu
+        "429":
+          description: Vượt ngưỡng 5 yêu cầu mới/IP trong 10 phút

@@ -1,0 +1,139 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-08 Order Surcharges & MGR Approval API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-08: role-scoped surcharge proposals with NFR-07 evidence validation,
+    MGR-only single-transition APPROVED/REJECTED approval with optimistic concurrency protection,
+    dynamic BR-13 financial recalculation, and completion gating while PENDING surcharges exist.
+
+paths:
+  /api/v1/sales/surcharges:
+    get:
+      summary: Danh sách đề nghị phụ phí lọc theo trạng thái, dịch vụ, mã đơn & phân trang (MGR/SAL/FIN/DSP/WHS theo phạm vi)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+        - name: service_type
+          in: query
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+        - name: order_code
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: ApiResponse[List[OrderSurchargeItem]]
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Sai vai trò (ADM)
+
+  /api/v1/sales/orders/{order_code}/surcharges:
+    post:
+      summary: Đề nghị phụ phí PENDING kèm lý do, số tiền VND > 0 và bằng chứng NFR-07 (SAL/DSP/WHS đúng loại đơn)
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [reason, amount_vnd, evidence_file]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                amount_vnd:
+                  type: integer
+                  minimum: 1
+                notes:
+                  type: string
+                  maxLength: 1000
+                evidence_file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: ApiResponse[OrderSurchargeItem] ở trạng thái PENDING
+        "400":
+          description: Đơn đã COMPLETED/CANCELLED, số tiền <= 0, thiếu lý do hoặc tệp bằng chứng không hợp lệ NFR-07
+        "403":
+          description: Vai trò không hợp lệ (FIN/ADM/MGR, DSP trên WAREHOUSE, WHS trên FREIGHT/RENTAL)
+        "404":
+          description: Không tìm thấy đơn dịch vụ
+
+  /api/v1/sales/surcharges/{surcharge_code}/decision:
+    post:
+      summary: MGR chấp nhận (APPROVED) hoặc từ chối (REJECTED) đề nghị phụ phí PENDING
+      parameters:
+        - name: surcharge_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVED, REJECTED]
+                review_notes:
+                  type: string
+                  maxLength: 500
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[OrderSurchargeItem] đã chốt bất biến và cập nhật BR-13
+        "400":
+          description: Đã xử lý trước đó hoặc thiếu lý do khi REJECTED
+        "403":
+          description: Không phải MGR bị từ chối
+        "404":
+          description: Không tìm thấy phụ phí
+        "409":
+          description: Xung đột phiên bản / duyệt đồng thời — không cộng tiền lần hai
+
+  /api/v1/sales/surcharges/{surcharge_code}/evidence:
+    get:
+      summary: Tải tệp bằng chứng phụ phí an toàn (nosniff + kiểm tra quyền vai trò NFR-01/NFR-07)
+      parameters:
+        - name: surcharge_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Binary attachment with X-Content-Type-Options nosniff
+        "403":
+          description: Vai trò ngoài phạm vi loại đơn bị từ chối
+        "404":
+          description: Không tìm thấy phụ phí hoặc tệp

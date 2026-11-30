@@ -1,0 +1,60 @@
+{% extends "public_base.html" %}
+
+{% block title %}Danh Sách Dịch Vụ - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">BA NHÓM DỊCH VỤ CHÍNH</span>
+        <h1 class="h2 fw-bold mb-2">Dịch Vụ Vận Tải, Thuê Xe &amp; Kho Trung Chuyển</h1>
+        <p class="text-muted mb-0">
+            Mỗi đơn dịch vụ gắn với một loại dịch vụ chính. Mức giá hiển thị (nếu có) là giá tham khảo và không phải báo giá cam kết.
+        </p>
+    </div>
+
+    {% if services %}
+    <div class="row g-4">
+        {% for svc in services %}
+        <div class="col-lg-4 gsap-reveal">
+            <div class="public-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <i class="bi {{ svc.metadata.get('icon', 'bi-box-seam') }} fs-2 text-primary"></i>
+                    {% if svc.service_code %}
+                    <span class="badge bg-primary">{{ svc.service_code }}</span>
+                    {% endif %}
+                </div>
+                <h2 class="h5 fw-bold mb-2">{{ svc.title }}</h2>
+                <p class="text-muted small">{{ svc.summary }}</p>
+                {% if svc.metadata.get("highlights") %}
+                <ul class="small text-body mb-3 ps-3">
+                    {% for h in svc.metadata.get("highlights", []) %}
+                    <li>{{ h }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                {% if svc.reference_price_note %}
+                <div class="public-price-note small mb-3">
+                    <div class="fw-semibold text-dark">{{ svc.reference_price_note }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">{{ svc.price_disclaimer }}</div>
+                </div>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2 mt-auto pt-2">
+                    <a href="/services/{{ svc.slug }}" class="btn btn-sm btn-outline-dark">
+                        <i class="bi bi-file-text me-1"></i> Xem Chi Tiết
+                    </a>
+                    <a href="/requests/new{% if svc.service_code %}?service={{ svc.service_code }}{% endif %}" class="btn btn-sm btn-primary ms-auto">
+                        <i class="bi bi-send me-1"></i> Gửi Yêu Cầu
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="public-card p-5 text-center text-muted">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        Hiện chưa có dịch vụ nào được xuất bản. Vui lòng <a href="/contact">liên hệ trực tiếp</a> để được hỗ trợ.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

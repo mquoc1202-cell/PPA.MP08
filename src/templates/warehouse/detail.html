@@ -1,0 +1,490 @@
+{% extends "base.html" %}
+
+{% block title %}Hồ Sơ Lô {{ detail.lot_code }} (WHS-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-lots" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i> Quay lại danh sách lô</a>
+            <h1 class="h3 fw-bold mt-1 mb-0">Hồ Sơ Lô Kho: {{ detail.lot_code }}</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if current_user.role == 'WHS' and detail.status == 'IN_STORAGE' %}
+            <a href="/warehouse-lots/{{ detail.lot_code }}/close" class="btn btn-warning rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-check2-square me-1"></i> Kết thúc dịch vụ kho
+            </a>
+            <a href="/warehouse-lots/{{ detail.lot_code }}/adjustments/new" class="btn btn-outline-dark rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-sliders2 me-1"></i> Lập Điều Chỉnh (WHS-05)
+            </a>
+            {% endif %}
+            <a href="/warehouse-inventory/{{ detail.lot_code }}" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-table me-1"></i> Đối Chiếu Tồn &amp; Vận Tải (WHS-04)
+            </a>
+            <span class="badge rounded-0 {% if detail.status == 'COMPLETED' %}bg-success{% elif detail.status == 'IN_STORAGE' %}bg-primary{% elif detail.status == 'WAITING_RECEIPT' %}bg-warning text-dark{% else %}bg-secondary{% endif %} fs-6">
+                {{ detail.status }}
+            </span>
+        </div>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success border small mb-3"><i class="bi bi-check-circle me-1"></i> {{ success_message }}</div>
+    {% endif %}
+    {% if error_message %}
+    <div class="alert alert-danger border small mb-3"><i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}</div>
+    {% endif %}
+
+    {% if detail.status == 'COMPLETED' %}
+    <div class="card border border-success rounded-0 shadow-sm mb-4">
+        <div class="card-header bg-success text-white rounded-0 fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-check-circle-fill me-1"></i> Thông Tin Hoàn Tất Dịch Vụ Kho (WHS-06)</span>
+            <span class="badge bg-light text-success rounded-0"><i class="bi bi-lock-fill me-1"></i> Khóa Bất Biến</span>
+        </div>
+        <div class="card-body small">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <strong>Thời điểm kết thúc:</strong> {{ detail.completed_at_display or '-' }}
+                </div>
+                <div class="col-md-4">
+                    <strong>Nhân viên kho chốt:</strong> {{ detail.completed_by_username or '-' }}
+                </div>
+                <div class="col-md-4">
+                    <strong>Trạng thái khóa:</strong> Không cho phép nhập/xuất/điều chỉnh/phụ phí mới
+                </div>
+                <div class="col-12">
+                    <strong>Ghi chú kết thúc:</strong> {{ detail.completion_note or 'Không có ghi chú kết thúc.' }}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-shield-exclamation me-1 text-primary"></i> Yêu Cầu Bảo Quản &amp; Ghi Chú Trước Khi Nhận Hàng
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small mb-3">
+                <div class="col-md-3"><strong>Đơn kho liên kết (1-1):</strong> {{ detail.order_code or '-' }}</div>
+                <div class="col-md-3"><strong>Khách hàng cố định:</strong> {{ detail.customer_name }} ({{ detail.customer_code or '-' }})</div>
+                <div class="col-md-3"><strong>Dự kiến nhập → xuất:</strong> {{ detail.expected_inbound_display }} → {{ detail.expected_outbound_display }}</div>
+                <div class="col-md-3"><strong>Người liên hệ:</strong> {{ detail.contact_name }} ({{ detail.contact_phone }})</div>
+            </div>
+            <div class="alert alert-light border small mb-0">
+                <div><strong>Yêu cầu bảo quản:</strong> {{ detail.storage_requirements or 'Chưa ghi chú yêu cầu bảo quản đặc biệt.' }}</div>
+                <div class="mt-1"><strong>Ghi chú tiếp nhận:</strong> {{ detail.handling_notes or 'Không có ghi chú bổ sung.' }}</div>
+            </div>
+            {% if detail.can_edit_lot %}
+            {% set lfd = lot_form_data if lot_form_data is defined else {} %}
+            <form method="post" action="/warehouse-lots/{{ detail.lot_code }}/update" class="row g-2 mt-3 pt-3 border-top">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="upd_in">Nhập dự kiến</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="upd_in" name="expected_inbound_time" value="{{ lfd.get('expected_inbound_time', detail.expected_inbound_iso) }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="upd_out">Xuất dự kiến</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="upd_out" name="expected_outbound_time" value="{{ lfd.get('expected_outbound_time', detail.expected_outbound_iso) }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="upd_cname">Người liên hệ kho</label>
+                    <input type="text" class="form-control form-control-sm" id="upd_cname" name="contact_name" value="{{ lfd.get('contact_name', detail.contact_name) }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="upd_cphone">SĐT liên hệ</label>
+                    <input type="text" class="form-control form-control-sm" id="upd_cphone" name="contact_phone" value="{{ lfd.get('contact_phone', detail.contact_phone) }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="upd_storage">Cập nhật yêu cầu bảo quản</label>
+                    <textarea class="form-control form-control-sm" id="upd_storage" name="storage_requirements" rows="2" maxlength="2000">{{ lfd.get('storage_requirements', detail.storage_requirements or '') }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="upd_notes">Cập nhật ghi chú tiếp nhận</label>
+                    <textarea class="form-control form-control-sm" id="upd_notes" name="handling_notes" rows="2" maxlength="2000">{{ lfd.get('handling_notes', detail.handling_notes or '') }}</textarea>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+                        <i class="bi bi-save me-1"></i> Lưu Kế Hoạch &amp; Bảo Quản
+                    </button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-calculator me-1 text-primary"></i> Tổng Hợp Theo Từng Đơn Vị Đếm (Không Cộng Gộp Khác Đơn Vị)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Đơn Vị Đếm</th>
+                        <th>Số Dòng</th>
+                        <th>Tổng Số Lượng Dự Kiến</th>
+                        <th>Tổng Thực Nhận (Lũy Kế)</th>
+                        <th>Tổng Đã Xuất (Lũy Kế)</th>
+                        <th>Tổng Tồn Thực Tế Hiện Tại</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.unit_totals %}
+                    {% for ut in detail.unit_totals %}
+                    <tr>
+                        <td class="fw-bold">{{ ut.counting_unit }}</td>
+                        <td>{{ ut.line_count }}</td>
+                        <td>{{ ut.total_planned_quantity }} {{ ut.counting_unit }}</td>
+                        <td class="fw-semibold text-primary">{{ ut.total_received_quantity }} {{ ut.counting_unit }}</td>
+                        <td class="fw-semibold">{{ ut.total_issued_quantity }} {{ ut.counting_unit }}</td>
+                        <td class="fw-bold">{{ ut.total_current_stock }} {{ ut.counting_unit }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-3 text-muted small">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có dòng hàng dự kiến nào.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-list-check me-1 text-primary"></i> Danh Sách Dòng Hàng Trong Lô
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Hàng</th>
+                        <th>Tên Hàng</th>
+                        <th>Đơn Vị Đếm</th>
+                        <th>Số Lượng Dự Kiến</th>
+                        <th>Đã Nhập (Lũy Kế)</th>
+                        <th>Đã Xuất (Lũy Kế)</th>
+                        <th>Chênh Lệch</th>
+                        <th>Tồn Thực Tế</th>
+                        <th>Trạng Thái Dòng</th>
+                        {% if detail.can_add_line %}
+                        <th class="text-end pe-3">Cập Nhật Dòng (WHS)</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.lines %}
+                    {% set lefd = line_edit_form_data if line_edit_form_data is defined else {} %}
+                    {% for ln in detail.lines %}
+                    <tr>
+                        <td class="fw-bold">{{ ln.item_code }}</td>
+                        <td>{{ ln.item_description }}</td>
+                        <td>{{ ln.counting_unit }}</td>
+                        <td>{{ ln.planned_quantity }}</td>
+                        <td class="fw-semibold text-primary">{{ ln.total_received_quantity }}</td>
+                        <td class="fw-semibold">{{ ln.total_issued_quantity }}</td>
+                        <td class="small">
+                            {% if ln.variance_quantity > 0 %}
+                            <span class="badge rounded-0 bg-warning text-dark">+{{ ln.variance_quantity }}</span>
+                            {% elif ln.variance_quantity < 0 %}
+                            <span class="badge rounded-0 bg-secondary">{{ ln.variance_quantity }}</span>
+                            {% else %}
+                            <span class="badge rounded-0 bg-success">0</span>
+                            {% endif %}
+                        </td>
+                        <td class="fw-bold">{{ ln.current_stock_quantity }}</td>
+                        <td>
+                            {% if ln.has_transactions %}
+                            <span class="badge bg-secondary">Đã phát sinh GD (Khóa mã/đơn vị)</span>
+                            {% else %}
+                            <span class="badge bg-success">Chưa phát sinh GD</span>
+                            {% endif %}
+                        </td>
+                        {% if detail.can_add_line %}
+                        <td class="text-end pe-3">
+                            <form method="post" action="/warehouse-lots/{{ detail.lot_code }}/lines/{{ ln.id }}/update" class="d-flex flex-wrap gap-1 justify-content-end align-items-center">
+                                <input type="hidden" name="version" value="{{ detail.version }}">
+                                {% if ln.can_edit_identity %}
+                                <input type="text" name="item_code" class="form-control form-control-sm" style="width: 110px;" value="{{ lefd.get('item_code', ln.item_code) if lefd.get('line_id') == (ln.id|string) else ln.item_code }}" required>
+                                <input type="text" name="counting_unit" class="form-control form-control-sm" style="width: 85px;" value="{{ lefd.get('counting_unit', ln.counting_unit) if lefd.get('line_id') == (ln.id|string) else ln.counting_unit }}" required>
+                                {% endif %}
+                                <input type="text" name="item_description" class="form-control form-control-sm" style="width: 150px;" value="{{ lefd.get('item_description', ln.item_description) if lefd.get('line_id') == (ln.id|string) else ln.item_description }}" required>
+                                <input type="number" min="1" step="1" name="planned_quantity" class="form-control form-control-sm" style="width: 80px;" value="{{ lefd.get('planned_quantity', ln.planned_quantity) if lefd.get('line_id') == (ln.id|string) else ln.planned_quantity }}" required>
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Lưu</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="{% if detail.can_add_line %}10{% else %}9{% endif %}" class="text-center py-3 text-muted small">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có dữ liệu dòng hàng nào.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        {% if detail.can_add_line %}
+        {% set lafd = line_add_form_data if line_add_form_data is defined else {} %}
+        <div class="card-footer bg-light">
+            <form method="post" action="/warehouse-lots/{{ detail.lot_code }}/lines" class="row g-2 align-items-end">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="add_item_code">Mã hàng mới <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="add_item_code" name="item_code" value="{{ lafd.get('item_code', '') }}" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="add_item_desc">Tên / Mô tả hàng mới <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="add_item_desc" name="item_description" value="{{ lafd.get('item_description', '') }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="add_unit">Đơn vị đếm <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="add_unit" name="counting_unit" value="{{ lafd.get('counting_unit', '') }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="add_qty">SL dự kiến <span class="text-danger">*</span></label>
+                    <input type="number" min="1" step="1" class="form-control form-control-sm" id="add_qty" name="planned_quantity" value="{{ lafd.get('planned_quantity', '') }}" required>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i> Thêm Dòng (Tồn=0)
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                <i class="bi bi-box-arrow-in-down me-1 text-primary"></i> Phiếu Nhập Kho Đã Lập (WHS-02)
+                {% if detail.open_draft_receipt_count > 0 %}
+                <span class="badge rounded-0 bg-warning text-dark ms-2">{{ detail.open_draft_receipt_count }} phiếu DRAFT đang mở (cần xử lý trước khi đóng lô WHS-06)</span>
+                {% endif %}
+            </span>
+            {% if current_user.role == 'WHS' and detail.can_create_receipt %}
+            <a href="/warehouse-lots/{{ detail.lot_code }}/receipts/new" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> Lập Phiếu Nhập Mới
+            </a>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Phiếu</th>
+                        <th>Trạng Thái</th>
+                        <th>Thời Điểm Nhận</th>
+                        <th>Người Giao</th>
+                        <th>Số Dòng</th>
+                        <th>Chênh Lệch</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.inbound_receipts %}
+                    {% for rec in detail.inbound_receipts %}
+                    <tr>
+                        <td class="fw-bold">{{ rec.receipt_code }}</td>
+                        <td>
+                            <span class="badge rounded-0 {% if rec.status == 'POSTED' %}bg-success{% elif rec.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ rec.status }}
+                            </span>
+                        </td>
+                        <td class="small">{{ rec.received_at_display }}</td>
+                        <td class="small">{{ rec.handover_person }}</td>
+                        <td class="small">{{ rec.total_lines }}</td>
+                        <td class="small">
+                            {% if rec.has_discrepancy %}
+                            <span class="badge rounded-0 bg-danger">Có sai lệch</span>
+                            {% else %}
+                            <span class="text-muted">Khớp / Bổ sung</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            <a href="/warehouse-lots/{{ detail.lot_code }}/receipts/{{ rec.receipt_code }}" class="btn btn-outline-primary rounded-0 btn-sm">
+                                Chi Tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted small">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có phiếu nhập kho nào cho lô hàng này.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                <i class="bi bi-box-arrow-up-right me-1 text-primary"></i> Phiếu Xuất Kho Đã Lập (WHS-03)
+                {% if detail.open_draft_outbound_count > 0 %}
+                <span class="badge rounded-0 bg-warning text-dark ms-2">{{ detail.open_draft_outbound_count }} phiếu xuất DRAFT đang mở (cần xử lý trước khi đóng lô WHS-06)</span>
+                {% endif %}
+            </span>
+            {% if current_user.role == 'WHS' and detail.can_create_outbound %}
+            <a href="/warehouse-lots/{{ detail.lot_code }}/outbound-receipts/new" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> Lập Phiếu Xuất Kho
+            </a>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Phiếu</th>
+                        <th>Trạng Thái</th>
+                        <th>Thời Điểm Xuất</th>
+                        <th>Người Nhận / Điểm Nhận</th>
+                        <th>Vận Tải Liên Kết</th>
+                        <th>Số Dòng</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.outbound_receipts %}
+                    {% for orec in detail.outbound_receipts %}
+                    <tr>
+                        <td class="fw-bold">{{ orec.receipt_code }}</td>
+                        <td>
+                            <span class="badge rounded-0 {% if orec.status == 'POSTED' %}bg-success{% elif orec.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ orec.status }}
+                            </span>
+                        </td>
+                        <td class="small">{{ orec.issued_at_display }}</td>
+                        <td class="small">{{ orec.recipient_name }} · {{ orec.destination_unit }}</td>
+                        <td class="small">{{ orec.linked_transport_order_code or '-' }}</td>
+                        <td class="small">{{ orec.total_lines }}</td>
+                        <td class="text-end pe-3">
+                            <a href="/warehouse-lots/{{ detail.lot_code }}/outbound-receipts/{{ orec.receipt_code }}" class="btn btn-outline-primary rounded-0 btn-sm">
+                                Chi Tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted small">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có phiếu xuất kho nào cho lô hàng này.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+                <i class="bi bi-sliders2 me-1 text-primary"></i> Chứng Từ Điều Chỉnh Kho (WHS-05)
+                {% if detail.pending_adjustment_count > 0 %}
+                <span class="badge rounded-0 bg-warning text-dark ms-2">{{ detail.pending_adjustment_count }} đề nghị PENDING chờ MGR (cần xử lý trước khi đóng lô WHS-06)</span>
+                {% endif %}
+            </span>
+            {% if current_user.role == 'WHS' and detail.can_create_adjustment %}
+            <a href="/warehouse-lots/{{ detail.lot_code }}/adjustments/new" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> Lập Đề Nghị Điều Chỉnh
+            </a>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Điều Chỉnh</th>
+                        <th>Trạng Thái</th>
+                        <th>Loại &amp; Phiếu Nguồn</th>
+                        <th>Hàng Hóa</th>
+                        <th>SL Điều Chỉnh</th>
+                        <th>Người Đề Nghị / Duyệt</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.adjustment_receipts %}
+                    {% for adj in detail.adjustment_receipts %}
+                    <tr>
+                        <td class="fw-bold">{{ adj.adjustment_code }}</td>
+                        <td>
+                            <span class="badge rounded-0 {% if adj.status == 'POSTED' %}bg-success{% elif adj.status == 'PENDING' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ adj.status }}
+                            </span>
+                        </td>
+                        <td class="small">{{ adj.adjustment_type_label }} · {{ adj.source_receipt_code }}</td>
+                        <td class="small">{{ adj.item_code }}</td>
+                        <td class="small fw-bold">{{ adj.stock_delta_display }} {{ adj.counting_unit }}</td>
+                        <td class="small">{{ adj.requested_by_username }}{% if adj.decided_by_username %} → {{ adj.decided_by_username }}{% endif %}</td>
+                        <td class="text-end pe-3">
+                            <a href="/warehouse-adjustments/{{ adj.adjustment_code }}" class="btn btn-outline-primary rounded-0 btn-sm">Chi Tiết</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted small">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có chứng từ điều chỉnh nào cho lô hàng này.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border shadow-sm">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-clock-history me-1"></i> Nhật Ký Kiểm Toán Hồ Sơ Lô (BR-17)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời Điểm</th>
+                        <th>Hành Động</th>
+                        <th>Trạng Thái</th>
+                        <th>Người Thực Hiện</th>
+                        <th>Nội Dung</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.audit_logs %}
+                    {% for log in detail.audit_logs %}
+                    <tr>
+                        <td class="small">{{ log.created_at_display }}</td>
+                        <td class="small fw-bold">
+                            {% if log.action == 'LOT_COMPLETED' %}
+                            <span class="badge bg-success rounded-0">{{ log.action }}</span>
+                            {% else %}
+                            {{ log.action }}
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ log.previous_status or '-' }} → {{ log.new_status }}</td>
+                        <td class="small">{{ log.actor_username }} ({{ log.actor_role }})</td>
+                        <td class="small">{{ log.change_summary }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-3 text-muted small">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có bản ghi kiểm toán nào.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

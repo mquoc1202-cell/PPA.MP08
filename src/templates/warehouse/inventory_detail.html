@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+
+{% block title %}Đối Chiếu Tồn {{ detail.lot_code }} (WHS-04) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-inventory" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại tra cứu tồn kho
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">Đối Chiếu Tồn &amp; Vận Tải: {{ detail.lot_code }}</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            {% if current_user and current_user.role in ['WHS', 'SAL', 'MGR'] %}
+            <a href="/warehouse-lots/{{ detail.lot_code }}" class="btn btn-outline-dark rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-folder2-open me-1"></i> Mở Hồ Sơ Nghiệp Vụ Lô
+            </a>
+            {% endif %}
+            <span class="badge rounded-0 {% if detail.status == 'IN_STORAGE' %}bg-primary{% elif detail.status == 'WAITING_RECEIPT' %}bg-warning text-dark{% elif detail.status == 'COMPLETED' %}bg-success{% else %}bg-secondary{% endif %} fs-6">
+                {{ detail.status }}
+            </span>
+        </div>
+    </div>
+
+    <div class="alert alert-light rounded-0 border small mb-3">
+        <i class="bi bi-clock-history text-primary me-1"></i>
+        <strong>Tuổi lưu kho của lô:</strong>
+        {% if detail.lot_age_days is not none %}
+            <span class="badge rounded-0 bg-primary me-2">{{ detail.lot_age_label }}</span>
+        {% else %}
+            <span class="badge rounded-0 bg-secondary me-2">{{ detail.lot_age_label }}</span>
+        {% endif %}
+        {{ detail.age_disclaimer }}
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4 whs-inv-reveal">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-card-checklist me-1 text-primary"></i> Tổng Quan Lô Kho &amp; Tồn Tách Theo Đơn Vị Đếm
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small mb-3">
+                <div class="col-md-3"><strong>Mã Lô:</strong> {{ detail.lot_code }}</div>
+                <div class="col-md-3"><strong>Đơn Kho 1-1:</strong> {{ detail.order_code or '-' }} ({{ detail.order_status or '-' }})</div>
+                <div class="col-md-3"><strong>Chủ Hàng:</strong> {{ detail.customer_name }} {% if detail.customer_code %}({{ detail.customer_code }}){% endif %}</div>
+                <div class="col-md-3"><strong>Ngày Nhập Đầu:</strong> {{ detail.first_inbound_display or 'Chưa nhập kho' }}</div>
+                <div class="col-md-3"><strong>Dự Kiến Nhập:</strong> {{ detail.expected_inbound_display }}</div>
+                <div class="col-md-3"><strong>Dự Kiến Xuất:</strong> {{ detail.expected_outbound_display }}</div>
+                <div class="col-md-6"><strong>Yêu Cầu Bảo Quản:</strong> {{ detail.storage_requirements or '-' }}</div>
+            </div>
+
+            <div class="row g-2">
+                {% for ut in detail.unit_totals %}
+                <div class="col-md-4">
+                    <div class="border p-2 bg-light small">
+                        <div class="fw-bold text-uppercase mb-1">Đơn vị đếm: {{ ut.counting_unit }} ({{ ut.line_count }} dòng)</div>
+                        <div>Dự kiến: <strong>{{ ut.total_planned_quantity }}</strong> · Thực nhập: <strong>{{ ut.total_received_quantity }}</strong></div>
+                        <div>Đã xuất: <strong>{{ ut.total_issued_quantity }}</strong> · Tồn hiện tại: <strong class="text-primary">{{ ut.total_current_stock }}</strong> {{ ut.counting_unit }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-table me-1 text-primary"></i> Bảng Đối Chiếu Từng Dòng Hàng (Dự Kiến / Thực Nhập / Đã Xuất / Tồn Hiện Tại)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Hàng</th>
+                        <th>Mô Tả Hàng Hóa</th>
+                        <th>Đơn Vị</th>
+                        <th class="text-end">Dự Kiến</th>
+                        <th class="text-end">Thực Nhập</th>
+                        <th class="text-end">Đã Xuất</th>
+                        <th class="text-end">Tồn Hiện Tại</th>
+                        <th class="text-end pe-3">Chênh Lệch Nhập/Kế Hoạch</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.lines %}
+                        {% for ln in detail.lines %}
+                        <tr>
+                            <td class="fw-bold">{{ ln.item_code }}</td>
+                            <td>{{ ln.item_description }}</td>
+                            <td><span class="badge rounded-0 bg-light text-dark border">{{ ln.counting_unit }}</span></td>
+                            <td class="text-end">{{ ln.planned_quantity }}</td>
+                            <td class="text-end">{{ ln.total_received_quantity }}</td>
+                            <td class="text-end">{{ ln.total_issued_quantity }}</td>
+                            <td class="text-end fw-bold text-primary">{{ ln.current_stock_quantity }}</td>
+                            <td class="text-end pe-3">{{ ln.variance_quantity }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Lô hàng chưa có dòng hàng nào.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-truck me-1 text-primary"></i> Đối Chiếu Liên Kết Vận Tải Đầu Ra (FREIGHT — Trạng Thái WHS &amp; DSP Độc Lập)
+        </div>
+        <div class="card-body">
+            {% if detail.transport_linkages %}
+                {% for tl in detail.transport_linkages %}
+                <div class="border p-3 mb-3 bg-white">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                        <div>
+                            <span class="fw-bold text-uppercase">Đơn Vận Tải: {{ tl.transport_order_code }}</span>
+                            {% if tl.trip_reference_code %}
+                            <span class="badge rounded-0 bg-dark ms-1">Chuyến {{ tl.trip_reference_code }}</span>
+                            {% endif %}
+                        </div>
+                        <span class="badge rounded-0 {% if tl.trip_status == 'COMPLETED' or tl.trip_status == 'DELIVERED' %}bg-success{% elif tl.trip_status == 'IN_TRANSIT' or tl.trip_status == 'PICKED_UP' %}bg-primary{% elif tl.trip_status == 'CANCELLED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                            DSP: {{ tl.dsp_independent_status_label }}
+                        </span>
+                    </div>
+                    <div class="row g-2 small mb-2">
+                        <div class="col-md-4"><strong>Điểm lấy hàng:</strong> {{ tl.pickup_address or '-' }}</div>
+                        <div class="col-md-4"><strong>Điểm giao hàng:</strong> {{ tl.delivery_address or '-' }}</div>
+                        <div class="col-md-4"><strong>Lịch dự kiến đơn:</strong> {{ tl.expected_schedule_display }}</div>
+                    </div>
+                    <div class="small text-muted mb-2"><i class="bi bi-shield-check me-1"></i> {{ tl.coordination_note }}</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Phiếu Xuất Kho Liên Kết</th>
+                                    <th>Trạng Thái WHS</th>
+                                    <th>Thời Điểm Xuất</th>
+                                    <th>Số Dòng</th>
+                                    <th>Khóa Liên Kết</th>
+                                    <th class="text-end pe-3">Chi Tiết</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ob in tl.outbound_receipts %}
+                                <tr>
+                                    <td class="fw-bold">{{ ob.receipt_code }}</td>
+                                    <td><span class="badge rounded-0 {% if ob.status == 'POSTED' %}bg-success{% elif ob.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ ob.status }}</span></td>
+                                    <td class="small">{{ ob.issued_at_display }}</td>
+                                    <td class="small">{{ ob.total_lines }}</td>
+                                    <td class="small">
+                                        {% if ob.is_link_locked %}
+                                        <span class="text-success fw-semibold"><i class="bi bi-lock-fill me-1"></i> Đã khóa (POSTED)</span>
+                                        {% else %}
+                                        <span class="text-muted">Chưa khóa (DRAFT/CANCELLED)</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <a href="{{ ob.detail_url }}" class="btn btn-outline-primary rounded-0 btn-sm">Xem Phiếu</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center py-3 text-muted small">
+                    <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+                    Lô hàng chưa có phiếu xuất kho liên kết đơn vận tải nào.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-journal-text me-1 text-primary"></i> Nhật Ký Chứng Từ Nhập / Xuất Hợp Nhất (GRN &amp; GIN)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Loại</th>
+                        <th>Mã Phiếu</th>
+                        <th>Trạng Thái</th>
+                        <th>Thời Điểm Giao / Xuất</th>
+                        <th>Bên Giao / Nhận</th>
+                        <th>Đơn Vận Tải</th>
+                        <th>Người Lập / Xác Nhận</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.document_ledger %}
+                        {% for doc in detail.document_ledger %}
+                        <tr>
+                            <td>
+                                {% if doc.doc_type == 'INBOUND' %}
+                                <span class="badge rounded-0 bg-primary">NHẬP KHO</span>
+                                {% elif doc.doc_type == 'OUTBOUND' %}
+                                <span class="badge rounded-0 bg-dark">XUẤT KHO</span>
+                                {% else %}
+                                <span class="badge rounded-0 bg-warning text-dark">ĐIỀU CHỈNH {{ doc.stock_delta_display or '' }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold">{{ doc.receipt_code }}</td>
+                            <td>
+                                <span class="badge rounded-0 {% if doc.status == 'POSTED' %}bg-success{% elif doc.status == 'DRAFT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ doc.status }}
+                                </span>
+                            </td>
+                            <td class="small">{{ doc.occurred_at_display }}</td>
+                            <td class="small">{{ doc.counterparty_summary }}</td>
+                            <td class="small">
+                                {{ doc.linked_transport_order_code or '-' }}
+                                {% if doc.is_transport_link_locked %}<i class="bi bi-lock-fill text-success ms-1" title="Khóa sau POSTED"></i>{% endif %}
+                            </td>
+                            <td class="small">
+                                {{ doc.created_by_username }}
+                                {% if doc.confirmed_by_username %}→ {{ doc.confirmed_by_username }} ({{ doc.confirmed_at_display }}){% endif %}
+                            </td>
+                            <td class="text-end pe-3">
+                                <a href="{{ doc.detail_url }}" class="btn btn-outline-secondary rounded-0 btn-sm">Mở Phiếu</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có chứng từ nhập/xuất kho nào.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card rounded-0 border shadow-sm">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-activity me-1 text-primary"></i> Nhật Ký Kiểm Toán Lô Kho (BR-17)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời Gian</th>
+                        <th>Hành Động</th>
+                        <th>Trạng Thái</th>
+                        <th>Người Thực Hiện</th>
+                        <th>Tóm Tắt Thay Đổi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.audit_logs %}
+                        {% for a in detail.audit_logs %}
+                        <tr>
+                            <td class="small">{{ a.created_at_display }}</td>
+                            <td class="fw-bold small">{{ a.action }}</td>
+                            <td class="small">{{ a.previous_status or '-' }} → {{ a.new_status or '-' }}</td>
+                            <td class="small">{{ a.actor_username }} ({{ a.actor_role }})</td>
+                            <td class="small">{{ a.change_summary }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có nhật ký kiểm toán.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-inv-reveal", { y: 10, opacity: 0, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

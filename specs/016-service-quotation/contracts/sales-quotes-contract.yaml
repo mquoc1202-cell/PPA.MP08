@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-04 Service Quotation API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-04 creating/updating DRAFT quotes, issuing SENT quotes (with BR-03 VND
+    rounding, BR-04 superseding & expiration checks), and downloading TPL-SAL-001 PDF documents.
+    RBAC (NFR-01): SAL (read+write), MGR (read-only + PDF download), others blocked (403).
+
+paths:
+  /api/v1/sales/quotes:
+    get:
+      summary: Danh sách báo giá phân trang và lọc (SAL + MGR)
+      parameters:
+        - name: request_code
+          in: query
+          schema:
+            type: string
+        - name: service_type
+          in: query
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: ApiResponse[List[QuoteSummaryItem]]
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Sai vai trò (DSP/ADM/WHS/FIN bị chặn)
+
+    post:
+      summary: Khởi tạo báo giá nháp DRAFT từ yêu cầu hợp lệ (SAL only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_code, scope_summary, expected_schedule_summary, valid_until, conditions, lines]
+      responses:
+        "201":
+          description: ApiResponse[QuoteDetail] trạng thái DRAFT với thành tiền & tổng làm tròn đồng (BR-03)
+        "400":
+          description: Sai điều kiện yêu cầu/khách hàng INACTIVE hoặc dòng phí vi phạm BR-03
+        "403":
+          description: Không thuộc vai trò SAL
+        "404":
+          description: Không tìm thấy yêu cầu
+
+  /api/v1/sales/quotes/{quote_code}:
+    get:
+      summary: Chi tiết báo giá kèm dòng phí, trạng thái hiệu lực EXPIRED và audit BR-17 (SAL + MGR)
+      responses:
+        "200":
+          description: ApiResponse[QuoteDetail]
+        "403":
+          description: Sai vai trò
+        "404":
+          description: Không tìm thấy báo giá
+
+    put:
+      summary: Cập nhật báo giá ở trạng thái DRAFT (SAL only; khóa mọi trạng thái ngoài DRAFT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, scope_summary, expected_schedule_summary, valid_until, conditions, lines]
+      responses:
+        "200":
+          description: ApiResponse[QuoteDetail] đã tính lại tổng VND
+        "400":
+          description: Báo giá không còn DRAFT hoặc vi phạm BR-03
+        "403":
+          description: MGR hoặc vai trò khác bị từ chối
+        "409":
+          description: Xung đột phiên bản cập nhật đồng thời
+
+  /api/v1/sales/quotes/{quote_code}/issue:
+    post:
+      summary: Kiểm tra đủ điều kiện và phát hành báo giá DRAFT -> SENT (SAL only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+      responses:
+        "200":
+          description: ApiResponse[QuoteDetail] trạng thái SENT; bản SENT cũ chuyển SUPERSEDED; yêu cầu sang QUOTING
+        "400":
+          description: Thiếu trường dịch vụ / khách INACTIVE / quá hạn hiệu lực / vi phạm trạng thái
+        "403":
+          description: Không thuộc vai trò SAL
+        "409":
+          description: Xung đột phiên bản khi phát hành
+
+  /api/v1/sales/quotes/{quote_code}/pdf:
+    get:
+      summary: Tải về tệp PDF bản báo giá theo mẫu TPL-SAL-001 (SAL + MGR)
+      responses:
+        "200":
+          description: application/pdf byte stream
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: Sai vai trò
+        "404":
+          description: Không tìm thấy báo giá

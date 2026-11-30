@@ -1,0 +1,47 @@
+{% extends "public_base.html" %}
+
+{% block title %}Xem Trước (ADM): {{ preview.public_view.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="bg-warning bg-opacity-25 border-bottom border-warning py-2">
+    <div class="container px-3 px-lg-4 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div>
+            <i class="bi bi-eye-fill me-1 text-dark"></i>
+            <strong>{{ preview.preview_notice }}</strong>
+        </div>
+        <a href="/admin/public-contents/{{ preview.id }}" class="btn btn-sm btn-dark">
+            <i class="bi bi-arrow-left me-1"></i> Quay Lại CMS
+        </a>
+    </div>
+</div>
+
+<div class="container px-3 px-lg-4 py-4 py-lg-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <span class="overline text-primary d-block mb-1">{{ preview.public_view.page_type }}{% if preview.public_view.service_code %} • {{ preview.public_view.service_code }}{% endif %}</span>
+            <h1 class="h2 fw-bold text-dark mb-3">{{ preview.public_view.title }}</h1>
+            {% if preview.public_view.summary %}
+            <p class="lead text-muted mb-4">{{ preview.public_view.summary }}</p>
+            {% endif %}
+
+            <div class="card border shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <div class="cms-sanitized-body">
+                        {{ preview.public_view.body_html | safe }}
+                    </div>
+
+                    {% if preview.public_view.reference_price_note %}
+                    <div class="alert alert-info border mt-4 mb-0 small">
+                        <div class="fw-bold mb-1">Thông Tin Giá Tham Khảo</div>
+                        <div>{{ preview.public_view.reference_price_note }}</div>
+                        {% if preview.public_view.price_disclaimer %}
+                        <div class="text-muted mt-1">{{ preview.public_view.price_disclaimer }}</div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

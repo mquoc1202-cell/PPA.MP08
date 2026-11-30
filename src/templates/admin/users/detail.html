@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}Chi Tiết Tài Khoản {{ user_detail.username }} (ADM-02) - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="overline text-primary mb-1">ADM-02 • HỒ SƠ TÀI KHOẢN #{{ user_detail.id }}</div>
+        <h1 class="h4 fw-bold mb-0">
+            {{ user_detail.username }} — {{ user_detail.full_name }}
+            {% if user_detail.status == 'ACTIVE' %}
+            <span class="badge bg-success ms-2 fs-6">ACTIVE</span>
+            {% else %}
+            <span class="badge bg-danger ms-2 fs-6">LOCKED</span>
+            {% endif %}
+        </h1>
+    </div>
+    <a href="/admin/users" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
+    </a>
+</div>
+
+{% if success_message %}
+<div class="alert alert-success border mb-3">
+    <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+</div>
+{% endif %}
+{% if error_message %}
+<div class="alert alert-danger border mb-3">
+    <i class="bi bi-x-circle-fill me-2"></i>{{ error_message }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Gán / thu hồi vai trò -->
+    <div class="col-lg-6">
+        <div class="card border shadow-sm h-100">
+            <div class="card-header bg-white border-bottom p-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-shield-check me-2 text-primary"></i>GÁN / THU HỒI VAI TRÒ</h2>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="/admin/users/{{ user_detail.id }}/roles">
+                    <input type="hidden" name="expected_updated_at" value="{{ user_detail.updated_at.isoformat() }}">
+                    <div class="row g-2 p-3 border bg-light mb-3">
+                        {% for r in valid_roles %}
+                        <div class="col-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="roles" value="{{ r }}" id="edit_role_{{ r }}" {% if r in user_detail.roles %}checked{% endif %}>
+                                <label class="form-check-label fw-semibold" for="edit_role_{{ r }}">{{ r }}</label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Lý do thay đổi phân quyền <span class="text-danger">*</span></label>
+                        <input type="text" name="reason" class="form-control" required placeholder="Ví dụ: Bổ nhiệm kiêm nhiệm...">
+                    </div>
+                    <button type="submit" class="btn btn-primary fw-semibold">
+                        <i class="bi bi-save me-1"></i> Lưu Vai Trò
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Khóa / Mở khóa & Đặt lại mật khẩu -->
+    <div class="col-lg-6">
+        <div class="card border shadow-sm mb-4">
+            <div class="card-header bg-white border-bottom p-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-lock me-2 text-primary"></i>TRẠNG THÁI TÀI KHOẢN</h2>
+            </div>
+            <div class="card-body p-4">
+                {% if user_detail.status == 'ACTIVE' %}
+                <form method="post" action="/admin/users/{{ user_detail.id }}/lock" onsubmit="return confirm('Xác nhận khóa tài khoản này và vô hiệu hóa toàn bộ phiên đang tồn tại?');">
+                    <input type="hidden" name="expected_updated_at" value="{{ user_detail.updated_at.isoformat() }}">
+                    <div class="mb-3">
+                        <label class="form-label">Lý do khóa tài khoản <span class="text-danger">*</span></label>
+                        <input type="text" name="reason" class="form-control" required placeholder="Ví dụ: Nhân sự nghỉ việc...">
+                    </div>
+                    <button type="submit" class="btn btn-danger fw-semibold">
+                        <i class="bi bi-lock-fill me-1"></i> Khóa Tài Khoản (Vô hiệu phiên tức thì)
+                    </button>
+                </form>
+                {% else %}
+                <form method="post" action="/admin/users/{{ user_detail.id }}/unlock">
+                    <div class="mb-3">
+                        <label class="form-label">Lý do mở khóa</label>
+                        <input type="text" name="reason" class="form-control" value="Mở khóa tài khoản theo yêu cầu quản trị">
+                    </div>
+                    <button type="submit" class="btn btn-success fw-semibold">
+                        <i class="bi bi-unlock-fill me-1"></i> Mở Khóa Tài Khoản (ACTIVE)
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card border shadow-sm">
+            <div class="card-header bg-white border-bottom p-3">
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-key me-2 text-primary"></i>ĐẶT LẠI MẬT KHẨU</h2>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" action="/admin/users/{{ user_detail.id }}/reset-password" onsubmit="return confirm('Đặt lại mật khẩu sẽ vô hiệu hóa mọi phiên đang đăng nhập của tài khoản này. Tiếp tục?');">
+                    <div class="mb-3">
+                        <label class="form-label">Mật khẩu mới <span class="text-danger">*</span></label>
+                        <input type="password" name="new_password" class="form-control" required minlength="8" autocomplete="new-password">
+                        <div class="form-text text-muted">Tối thiểu 8 ký tự. Bật lại yêu cầu đổi mật khẩu khi đăng nhập lại.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Lý do đặt lại mật khẩu <span class="text-danger">*</span></label>
+                        <input type="text" name="reason" class="form-control" required placeholder="Ví dụ: Nhân viên quên mật khẩu">
+                    </div>
+                    <button type="submit" class="btn btn-warning fw-semibold">
+                        <i class="bi bi-arrow-repeat me-1"></i> Đặt Lại Mật Khẩu
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lịch sử Audit BR-17 -->
+<div class="card border shadow-sm mt-4">
+    <div class="card-header bg-white border-bottom p-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>LỊCH SỬ THAY ĐỔI TÀI KHOẢN &amp; PHÂN QUYỀN (BR-17)</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Thời gian (UTC)</th>
+                    <th>Hành động</th>
+                    <th>Người thực hiện</th>
+                    <th>Trước</th>
+                    <th>Sau</th>
+                    <th class="pe-3">Lý do</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if user_detail.audit_logs %}
+                    {% for log in user_detail.audit_logs %}
+                    <tr>
+                        <td class="ps-3 small text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td><span class="badge bg-secondary">{{ log.action }}</span></td>
+                        <td class="fw-semibold">{{ log.actor_username or 'Hệ thống' }}</td>
+                        <td class="small"><code>{{ log.before_value or '-' }}</code></td>
+                        <td class="small"><code>{{ log.after_value or '-' }}</code></td>
+                        <td class="pe-3 small">{{ log.reason or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có bản ghi kiểm toán nào.
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

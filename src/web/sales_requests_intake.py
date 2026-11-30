@@ -1,0 +1,655 @@
+import math
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, Form, Query, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from src.core.database import get_db
+from src.core.exceptions import BusinessRuleViolationError, EntityNotFoundError
+from src.core.logging import get_logger
+from src.core.security import apply_no_cache_headers, require_role
+from src.core.templates import templates
+from src.models.public_content import PublicServiceCode
+from src.models.user import UserRole
+from src.schemas.auth import UserSession
+from src.schemas.sales_request import InternalServiceRequestCreate
+from src.services.customer_service import ConcurrencyConflictError, CustomerService
+from src.services.sales_assignment_service import SalesAssignmentService
+from src.services.sales_intake_service import ServiceRequestIntakeService
+from src.services.service_request_service import (
+    ServiceRequestService,
+    ServiceRequestValidationError,
+)
+
+logger = get_logger("web_sales_intake")
+
+router = APIRouter(prefix="/sales/requests", tags=["Sales Requests Intake Web (SAL-02)"])
+
+SESSION_TOKEN_FLASH_KEY = "sal02_once_lookup_token"
+
+
+def _get_intake_service(db: Session = Depends(get_db)) -> ServiceRequestIntakeService:
+    return ServiceRequestIntakeService(db)
+
+
+def _get_customer_service(db: Session = Depends(get_db)) -> CustomerService:
+    return CustomerService(db)
+
+
+def _get_assignment_service(db: Session = Depends(get_db)) -> SalesAssignmentService:
+    return SalesAssignmentService(db)
+
+
+def _default_lot_lines() -> List[Dict[str, Any]]:
+    return [{"item_description": "", "counting_unit": "KIỆN", "quantity": 1}]
+
+
+def _pop_once_token(request: Request, request_code: str) -> Optional[str]:
+    payload = request.session.get(SESSION_TOKEN_FLASH_KEY)
+    if isinstance(payload, dict) and payload.get("code") == request_code:
+        request.session.pop(SESSION_TOKEN_FLASH_KEY, None)
+        token = payload.get("token")
+        return str(token) if token else None
+    return None
+
+
+def _render_detail(
+    request: Request,
+    *,
+    intake_service: ServiceRequestIntakeService,
+    customer_service: CustomerService,
+    current_user: UserSession,
+    request_code: str,
+    assignment_service: Optional[SalesAssignmentService] = None,
+    once_lookup_token: Optional[str] = None,
+    comm_form_data: Optional[Dict[str, Any]] = None,
+    success_message: Optional[str] = None,
+    error_message: Optional[str] = None,
+    status_code: int = status.HTTP_200_OK,
+) -> HTMLResponse:
+    detail = intake_service.get_request_detail(request_code)
+    active_customers, _ = customer_service.list_customers(status="ACTIVE", page=1, page_size=100)
+    assign_svc = assignment_service or SalesAssignmentService(intake_service.db)
+    active_sal_assignees = assign_svc.list_active_sal_assignees()
+    response = templates.TemplateResponse(
+        request=request,
+        name="sales/requests/detail.html",
+        context={
+            "active_tab": "sales_requests",
+            "current_user": current_user,
+            "detail": detail,
+            "active_customers": active_customers,
+            "active_sal_assignees": active_sal_assignees,
+            "once_lookup_token": once_lookup_token,
+            "comm_form_data": comm_form_data or {},
+            "success_message": success_message,
+            "error_message": error_message,
+        },
+        status_code=status_code,
+    )
+    apply_no_cache_headers(response)
+    return response
+
+
+@router.get("", response_class=HTMLResponse)
+def sales_requests_inbox_view(
+    request: Request,
+    source: Optional[str] = Query(default=None),
+    service_type: Optional[str] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    assigned_user_id: Optional[str] = Query(default=None),
+    unassigned: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value, UserRole.MGR.value])),
+    service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    page_size = 15
+    unassigned_only = str(unassigned or "").strip().lower() in {"true", "1", "yes", "on"}
+    raw_assignee = str(assigned_user_id or "").strip()
+    assignee_id_int = int(raw_assignee) if raw_assignee.isdigit() else None
+    items, total = service.list_inbox(
+        source=source,
+        service_type=service_type,
+        status=status_filter,
+        assigned_user_id=assignee_id_int,
+        unassigned_only=unassigned_only,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    total_pages = max(1, math.ceil(total / page_size)) if total else 1
+    active_sal_assignees = assignment_service.list_active_sal_assignees()
+    response = templates.TemplateResponse(
+        request=request,
+        name="sales/requests/inbox.html",
+        context={
+            "active_tab": "sales_requests",
+            "current_user": current_user,
+            "items": items,
+            "total_items": total,
+            "page": page,
+            "total_pages": total_pages,
+            "active_sal_assignees": active_sal_assignees,
+            "filter_source": source or "",
+            "filter_service_type": service_type or "",
+            "filter_status": status_filter or "",
+            "filter_assigned_user_id": str(assignee_id_int) if assignee_id_int is not None else "",
+            "filter_unassigned": unassigned_only,
+            "filter_search": search or "",
+        },
+    )
+    apply_no_cache_headers(response)
+    return response
+
+
+@router.get("/create", response_class=HTMLResponse)
+def sales_requests_create_form(
+    request: Request,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+):
+    active_customers, _ = customer_service.list_customers(status="ACTIVE", page=1, page_size=100)
+    response = templates.TemplateResponse(
+        request=request,
+        name="sales/requests/create.html",
+        context={
+            "active_tab": "sales_requests",
+            "current_user": current_user,
+            "active_customers": active_customers,
+            "form_data": {
+                "service_type": PublicServiceCode.FREIGHT.value,
+                "submission_key": intake_service.public_req_service.generate_submission_key(),
+                "issue_lookup_token": True,
+            },
+            "lot_lines": _default_lot_lines(),
+            "error_message": None,
+        },
+    )
+    apply_no_cache_headers(response)
+    return response
+
+
+@router.post("/create", response_class=HTMLResponse)
+async def sales_requests_create_submit(
+    request: Request,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+):
+    form = await request.form()
+    service_type = str(form.get("service_type") or PublicServiceCode.FREIGHT.value).strip().upper()
+
+    lot_descs = form.getlist("lot_desc")
+    lot_units = form.getlist("lot_unit")
+    lot_qtys = form.getlist("lot_qty")
+    lot_lines: List[Dict[str, Any]] = []
+    max_len = max(len(lot_descs), len(lot_units), len(lot_qtys))
+    for i in range(max_len):
+        desc = str(lot_descs[i]).strip() if i < len(lot_descs) else ""
+        unit = str(lot_units[i]).strip() if i < len(lot_units) else "KIỆN"
+        qty = str(lot_qtys[i]).strip() if i < len(lot_qtys) else ""
+        if desc or qty:
+            lot_lines.append({"item_description": desc, "counting_unit": unit, "quantity": qty or 1})
+
+    if service_type == PublicServiceCode.WAREHOUSE.value:
+        cargo_desc = str(form.get("wh_cargo_description") or "")
+        weight_val = form.get("wh_estimated_weight_kg")
+    else:
+        cargo_desc = str(form.get("freight_cargo_description") or "")
+        weight_val = form.get("freight_estimated_weight_kg")
+
+    raw_customer_id = str(form.get("customer_id") or "").strip()
+    issue_lookup_token = form.get("issue_lookup_token") in {"true", "on", "1", "yes"}
+
+    raw_payload: Dict[str, Any] = {
+        "service_type": service_type,
+        "customer_name": str(form.get("customer_name") or ""),
+        "contact_name": str(form.get("contact_name") or ""),
+        "phone": str(form.get("phone") or ""),
+        "email": str(form.get("email") or ""),
+        "notes": str(form.get("notes") or ""),
+        "submission_key": str(form.get("submission_key") or ""),
+        "customer_id": int(raw_customer_id) if raw_customer_id.isdigit() else None,
+        "issue_lookup_token": issue_lookup_token,
+        "pickup_location": str(form.get("pickup_location") or ""),
+        "dropoff_location": str(form.get("dropoff_location") or ""),
+        "cargo_description": cargo_desc,
+        "estimated_weight_kg": weight_val if str(weight_val or "").strip() else None,
+        "expected_pickup_time": str(form.get("expected_pickup_time") or ""),
+        "desired_vehicle_type": str(form.get("desired_vehicle_type") or ""),
+        "expected_start_time": str(form.get("expected_start_time") or ""),
+        "expected_end_time": str(form.get("expected_end_time") or ""),
+        "rental_purpose": str(form.get("rental_purpose") or ""),
+        "expected_inbound_time": str(form.get("expected_inbound_time") or ""),
+        "expected_outbound_time": str(form.get("expected_outbound_time") or ""),
+        "lot_lines": lot_lines if service_type == PublicServiceCode.WAREHOUSE.value else [],
+    }
+
+    preserved_form: Dict[str, Any] = {key: str(val) if val is not None else "" for key, val in form.items()}
+    preserved_form["issue_lookup_token"] = issue_lookup_token
+
+    def _render_error(msg: str) -> HTMLResponse:
+        active_customers, _ = customer_service.list_customers(status="ACTIVE", page=1, page_size=100)
+        response = templates.TemplateResponse(
+            request=request,
+            name="sales/requests/create.html",
+            context={
+                "active_tab": "sales_requests",
+                "current_user": current_user,
+                "active_customers": active_customers,
+                "form_data": preserved_form,
+                "lot_lines": lot_lines if lot_lines else _default_lot_lines(),
+                "error_message": msg,
+            },
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+        apply_no_cache_headers(response)
+        return response
+
+    try:
+        validated = InternalServiceRequestCreate(**raw_payload)
+        created = intake_service.create_internal_request(
+            validated.model_dump(),
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except ValidationError as exc:
+        first_msg = exc.errors()[0].get("msg", "Dữ liệu đầu vào không hợp lệ.")
+        return _render_error(first_msg)
+    except ServiceRequestValidationError as exc:
+        msg = exc.global_error or "; ".join(exc.field_errors.values())
+        return _render_error(msg)
+    except BusinessRuleViolationError as exc:
+        return _render_error(exc.message)
+
+    if created.issued_lookup_token:
+        request.session[SESSION_TOKEN_FLASH_KEY] = {
+            "code": created.request_code,
+            "token": created.issued_lookup_token,
+        }
+    return RedirectResponse(url=f"/sales/requests/{created.request_code}?created=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/{request_code}", response_class=HTMLResponse)
+def sales_requests_detail_view(
+    request: Request,
+    request_code: str,
+    created: Optional[str] = Query(default=None),
+    attached: Optional[str] = Query(default=None),
+    clarified: Optional[str] = Query(default=None),
+    transitioned: Optional[str] = Query(default=None),
+    token_reissued: Optional[str] = Query(default=None),
+    assigned: Optional[str] = Query(default=None),
+    comm_logged: Optional[str] = Query(default=None),
+    comm_amended: Optional[str] = Query(default=None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value, UserRole.MGR.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    code_norm = request_code.strip().upper()
+    once_token = _pop_once_token(request, code_norm)
+    success_message = None
+    if created:
+        success_message = "Đã tạo yêu cầu dịch vụ nội bộ (INTERNAL) thành công."
+    elif attached:
+        success_message = "Đã đối chiếu và gắn hồ sơ khách hàng ACTIVE vào yêu cầu."
+    elif clarified:
+        success_message = "Đã lưu ghi chú làm rõ (TPL-SAL-002); dữ liệu gốc tiếp nhận được giữ nguyên."
+    elif transitioned:
+        success_message = "Đã cập nhật trạng thái yêu cầu theo máy trạng thái SRS 4.1."
+    elif token_reissued:
+        success_message = "Đã thu hồi token cũ và cấp token mới sau khi xác minh thủ công."
+    elif assigned:
+        success_message = "Đã cập nhật người phụ trách SAL và ghi nhận lịch sử kiểm toán BR-17."
+    elif comm_logged:
+        success_message = "Đã lưu bản ghi trao đổi khách hàng bất biến (SAL-03)."
+    elif comm_amended:
+        success_message = "Đã bổ sung bản đính chính gắn với bản ghi trao đổi gốc (TPL-SAL-002)."
+
+    try:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            once_lookup_token=once_token,
+            success_message=success_message,
+        )
+    except EntityNotFoundError as exc:
+        return templates.TemplateResponse(
+            request=request,
+            name="error/404.html",
+            context={"current_user": current_user, "error": exc.message},
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+
+@router.post("/{request_code}/customer", response_class=HTMLResponse)
+def sales_requests_attach_customer_submit(
+    request: Request,
+    request_code: str,
+    customer_id: int = Form(...),
+    version: int = Form(...),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+):
+    code_norm = request_code.strip().upper()
+    try:
+        intake_service.attach_customer(
+            code_norm,
+            customer_id=customer_id,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except ConcurrencyConflictError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    except BusinessRuleViolationError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?attached=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/clarifications", response_class=HTMLResponse)
+def sales_requests_add_clarification_submit(
+    request: Request,
+    request_code: str,
+    contact_channel: str = Form("PHONE"),
+    summary: str = Form(...),
+    version: int = Form(...),
+    supplemental_key: Optional[str] = Form(None),
+    supplemental_value: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+):
+    code_norm = request_code.strip().upper()
+    supp: Optional[Dict[str, Any]] = None
+    k = (supplemental_key or "").strip()
+    v = (supplemental_value or "").strip()
+    if k and v:
+        supp = {k: float(v) if k == "estimated_weight_kg" and v.replace(".", "", 1).isdigit() else v}
+
+    try:
+        intake_service.add_clarification(
+            code_norm,
+            contact_channel=contact_channel,
+            summary=summary,
+            supplemental_details=supp,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except ConcurrencyConflictError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    except BusinessRuleViolationError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?clarified=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/status", response_class=HTMLResponse)
+def sales_requests_transition_status_submit(
+    request: Request,
+    request_code: str,
+    target_status: str = Form(...),
+    version: int = Form(...),
+    reason: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+):
+    code_norm = request_code.strip().upper()
+    try:
+        intake_service.transition_status(
+            code_norm,
+            target_status=target_status,
+            reason=reason,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except ConcurrencyConflictError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    except BusinessRuleViolationError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?transitioned=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/token/reissue-verified", response_class=HTMLResponse)
+def sales_requests_reissue_verified_submit(
+    request: Request,
+    request_code: str,
+    verification_method: str = Form(...),
+    reason: str = Form(...),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+):
+    code_norm = request_code.strip().upper()
+    try:
+        result = intake_service.reissue_token_with_verification(
+            code_norm,
+            verification_method=verification_method,
+            reason=reason,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except BusinessRuleViolationError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    except EntityNotFoundError as exc:
+        return templates.TemplateResponse(
+            request=request,
+            name="error/404.html",
+            context={"current_user": current_user, "error": exc.message},
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    if result.issued_lookup_token:
+        request.session[SESSION_TOKEN_FLASH_KEY] = {
+            "code": result.request_code,
+            "token": result.issued_lookup_token,
+        }
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?token_reissued=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/assign", response_class=HTMLResponse)
+def sales_requests_assign_submit(
+    request: Request,
+    request_code: str,
+    assignee_user_id: int = Form(...),
+    version: int = Form(...),
+    reason: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    code_norm = request_code.strip().upper()
+    try:
+        assignment_service.assign_request(
+            code_norm,
+            assignee_user_id=assignee_user_id,
+            version=version,
+            reason=reason,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except ConcurrencyConflictError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?assigned=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/communications", response_class=HTMLResponse)
+def sales_requests_add_communication_submit(
+    request: Request,
+    request_code: str,
+    contact_channel: str = Form("PHONE"),
+    content: str = Form(...),
+    actual_contact_at: Optional[str] = Form(None),
+    next_action: Optional[str] = Form(None),
+    next_follow_up_at: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    code_norm = request_code.strip().upper()
+    preserved = {
+        "contact_channel": contact_channel,
+        "content": content,
+        "actual_contact_at": actual_contact_at or "",
+        "next_action": next_action or "",
+        "next_follow_up_at": next_follow_up_at or "",
+    }
+    try:
+        assignment_service.add_communication_log(
+            code_norm,
+            contact_channel=contact_channel,
+            content=content,
+            actual_contact_at=actual_contact_at,
+            next_action=next_action,
+            next_follow_up_at=next_follow_up_at,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except BusinessRuleViolationError as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            comm_form_data=preserved,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?comm_logged=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/communications/{log_id}/amend", response_class=HTMLResponse)
+def sales_requests_amend_communication_submit(
+    request: Request,
+    request_code: str,
+    log_id: int,
+    contact_channel: str = Form("OTHER"),
+    content: str = Form(...),
+    amendment_reason: str = Form(...),
+    actual_contact_at: Optional[str] = Form(None),
+    next_action: Optional[str] = Form(None),
+    next_follow_up_at: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    code_norm = request_code.strip().upper()
+    try:
+        assignment_service.add_communication_amendment(
+            code_norm,
+            parent_log_id=log_id,
+            contact_channel=contact_channel,
+            content=content,
+            amendment_reason=amendment_reason,
+            actual_contact_at=actual_contact_at,
+            next_action=next_action,
+            next_follow_up_at=next_follow_up_at,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?comm_amended=1", status_code=status.HTTP_303_SEE_OTHER)

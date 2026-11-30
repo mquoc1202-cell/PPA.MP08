@@ -1,0 +1,111 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - SAL-06 Service Order Creation & Tracking API
+  version: 1.0.0
+  description: |
+    OpenAPI contract for SAL-06 confirming an unexpired SENT quote (with acceptance evidence) or
+    unconverted ACCEPTED quote into a single ServiceOrder (CONFIRMED) and initializing the proper
+    operational record (Trip UNASSIGNED / RentalRecord UNASSIGNED / WarehouseLot WAITING_RECEIPT).
+    Enforces BR-05 idempotency/uniqueness, NFR-05 atomic rollback, and NFR-01 RBAC.
+
+paths:
+  /api/v1/sales/quotes/{quote_code}/confirm-order:
+    post:
+      summary: Xác nhận báo giá (lưu ACCEPTED nếu SENT) và tạo duy nhất 1 đơn CONFIRMED + bản ghi vận hành (SAL only)
+      parameters:
+        - name: quote_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [payment_due_date, quote_version]
+              properties:
+                payment_due_date:
+                  type: string
+                  format: date
+                quote_version:
+                  type: integer
+                committed_schedule_summary:
+                  type: string
+                contact_channel:
+                  type: string
+                  enum: [PHONE, EMAIL, MEETING, OTHER]
+                actual_feedback_at:
+                  type: string
+                feedback_content:
+                  type: string
+                evidence_file:
+                  type: string
+                  format: binary
+                shipper_name:
+                  type: string
+                shipper_phone:
+                  type: string
+                consignee_name:
+                  type: string
+                consignee_phone:
+                  type: string
+      responses:
+        "200":
+          description: Trả về đơn đã tồn tại khi gửi lặp thao tác trên cùng yêu cầu (BR-05 idempotent replay)
+        "201":
+          description: ApiResponse[ServiceOrderDetail] mới tạo CONFIRMED + bản ghi vận hành khởi tạo
+        "400":
+          description: Vi phạm BR-04 / thiếu trường bắt buộc / khách INACTIVE / ngày đến hạn không hợp lệ -> rollback hoàn toàn
+        "403":
+          description: MGR / DSP / ADM / WHS / FIN bị từ chối
+        "409":
+          description: Xung đột đồng thời khi hai người xác nhận cùng lúc
+
+  /api/v1/sales/orders:
+    get:
+      summary: Danh sách đơn dịch vụ đã xác nhận (SAL + MGR)
+      parameters:
+        - name: service_type
+          in: query
+          schema:
+            type: string
+            enum: [FREIGHT, RENTAL, WAREHOUSE]
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        "200":
+          description: ApiResponse[List[ServiceOrderSummaryItem]]
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Sai vai trò
+
+  /api/v1/sales/orders/{order_code}:
+    get:
+      summary: Chi tiết đơn dịch vụ, bản chụp khách hàng/giá và bản ghi vận hành khởi tạo (SAL + MGR)
+      parameters:
+        - name: order_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ApiResponse[ServiceOrderDetail]
+        "403":
+          description: Sai vai trò
+        "404":
+          description: Không tìm thấy đơn dịch vụ

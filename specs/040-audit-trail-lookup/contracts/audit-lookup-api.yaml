@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Audit Trail Lookup API (ADM-04)
+  version: 1.0.0
+paths:
+  /api/v1/audit-logs:
+    get:
+      summary: Tra cứu nhật ký kiểm toán nghiệp vụ tập trung (chỉ MGR / ADM, read-only)
+      parameters:
+        - name: entity_type
+          in: query
+          schema: { type: string }
+        - name: entity_code
+          in: query
+          schema: { type: string }
+        - name: actor
+          in: query
+          schema: { type: string }
+        - name: action
+          in: query
+          schema: { type: string }
+        - name: from_date
+          in: query
+          schema: { type: string, format: date }
+        - name: to_date
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200": { description: Danh sách UnifiedAuditEntry đã sanitize }
+        "400": { description: Khoảng ngày không hợp lệ (from_date > to_date) }
+        "401": { description: Chưa đăng nhập }
+        "403": { description: Không có quyền MGR hoặc ADM }

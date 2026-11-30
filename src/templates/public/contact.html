@@ -1,0 +1,81 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">LIÊN HỆ TRỰC TIẾP</span>
+        <h1 class="h2 fw-bold mb-2">{{ page.title }}</h1>
+        {% if page.summary %}
+        <p class="text-muted mb-0">{{ page.summary }}</p>
+        {% endif %}
+    </div>
+
+    {% set meta = page.metadata if page.metadata else {} %}
+    <div class="row g-4">
+        <div class="col-lg-7 gsap-reveal">
+            <div class="public-card p-4 mb-4">
+                {{ page.body_html | safe }}
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <div class="public-card p-3 h-100">
+                        <div class="overline text-muted mb-1">Hotline Tư Vấn</div>
+                        <a href="tel:{{ meta.get('hotline', '19001088') }}" class="h5 fw-bold text-primary text-decoration-none d-block mb-1">
+                            <i class="bi bi-telephone-fill me-2"></i>{{ meta.get('hotline_display', '1900 1088') }}
+                        </a>
+                        <div class="small text-muted">Bấm để gọi trực tiếp trên thiết bị di động</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="public-card p-3 h-100">
+                        <div class="overline text-muted mb-1">Email Tiếp Nhận</div>
+                        <a href="mailto:{{ meta.get('email', 'contact@freight-logistics.vn') }}" class="fw-bold text-primary text-decoration-none d-block mb-1 text-break">
+                            <i class="bi bi-envelope-fill me-2"></i>{{ meta.get('email', 'contact@freight-logistics.vn') }}
+                        </a>
+                        <div class="small text-muted">Phản hồi trong giờ hành chính</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="public-card p-3 h-100">
+                        <div class="overline text-muted mb-1">Địa Chỉ Văn Phòng / Kho</div>
+                        <div class="small fw-semibold text-dark">
+                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ meta.get('address', 'TP. Hồ Chí Minh') }}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="public-card p-3 h-100">
+                        <div class="overline text-muted mb-1">Giờ Làm Việc</div>
+                        <div class="small fw-semibold text-dark">
+                            <i class="bi bi-clock-fill text-primary me-1"></i>{{ meta.get('working_hours', 'Asia/Ho_Chi_Minh') }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5 gsap-reveal">
+            <div class="public-card p-4">
+                <span class="overline text-primary d-block mb-2">CHỌN DỊCH VỤ CẦN TƯ VẤN</span>
+                <h2 class="h5 fw-bold mb-3">Gửi Yêu Cầu Theo Loại Dịch Vụ</h2>
+                <p class="small text-muted mb-3">
+                    Chọn đúng nhóm dịch vụ để chuẩn bị thông tin gửi yêu cầu nhanh hơn:
+                </p>
+                <div class="d-grid gap-2">
+                    <a href="/requests/new?service=FREIGHT" class="btn btn-outline-primary text-start">
+                        <i class="bi bi-truck-front me-2"></i> Vận tải hàng hóa nội địa
+                    </a>
+                    <a href="/requests/new?service=RENTAL" class="btn btn-outline-primary text-start">
+                        <i class="bi bi-key me-2"></i> Thuê xe tải không kèm tài xế
+                    </a>
+                    <a href="/requests/new?service=WAREHOUSE" class="btn btn-outline-primary text-start">
+                        <i class="bi bi-boxes me-2"></i> Kho lưu ngắn hạn &amp; trung chuyển
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

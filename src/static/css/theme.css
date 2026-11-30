@@ -202,13 +202,13 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
 .nav-link {
     color: #475569 !important;
     font-weight: 500;
-    font-size: 0.84rem;
-    padding: 0.35rem 0.65rem !important;
+    font-size: 0.82rem;
+    padding: 0.35rem 0.52rem !important;
     border-radius: var(--radius-sm);
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.32rem;
     transition: all var(--transition-normal);
 }
 
@@ -227,6 +227,68 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
     background-color: var(--brand-primary) !important;
     font-weight: 600;
     box-shadow: 0 2px 6px rgba(28, 105, 212, 0.3);
+}
+
+/* Topbar Dropdowns & Micro-interactions (60fps transform/opacity) */
+.top-navbar .dropdown-menu {
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--shadow-elevated);
+    padding: 0.35rem 0;
+    min-width: 215px;
+    margin-top: 0.35rem;
+    animation: navDropIn 0.16s var(--ease-out-cubic) forwards;
+    transform-origin: top left;
+}
+
+@keyframes navDropIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.top-navbar .dropdown-item {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #334155;
+    padding: 0.48rem 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.top-navbar .dropdown-item:hover,
+.top-navbar .dropdown-item:focus {
+    background-color: #f1f5f9;
+    color: var(--brand-primary);
+    transform: translateX(2px);
+}
+
+.top-navbar .dropdown-item.active,
+.top-navbar .dropdown-item:active {
+    background-color: var(--brand-primary);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.top-navbar .dropdown-toggle::after {
+    margin-left: 0.3rem;
+    vertical-align: 0.15em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .top-navbar .dropdown-menu {
+        animation: none;
+    }
+    .nav-link:hover,
+    .top-navbar .dropdown-item:hover {
+        transform: none;
+    }
 }
 
 /* ==========================================================================

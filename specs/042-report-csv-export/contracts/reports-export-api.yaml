@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Report CSV Export API (ADM-06)
+  version: 1.0.0
+paths:
+  /api/v1/reports/export:
+    get:
+      summary: Xuất CSV báo cáo theo loại, bộ lọc và phạm vi (có kiểm tra quyền theo từng loại)
+      parameters:
+        - name: report_type
+          in: query
+          required: true
+          schema: { type: string, enum: [ORDERS, VEHICLE_SCHEDULE, INVENTORY, RECEIVABLES] }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: from_date
+          in: query
+          schema: { type: string, format: date }
+        - name: to_date
+          in: query
+          schema: { type: string, format: date }
+        - name: export_scope
+          in: query
+          schema: { type: string, enum: [ALL, PAGE], default: ALL }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Tệp CSV (text/csv; charset=utf-8-sig)
+        "400": { description: Tham số lọc không hợp lệ }
+        "401": { description: Chưa đăng nhập }
+        "403": { description: Không có quyền xuất loại báo cáo này }

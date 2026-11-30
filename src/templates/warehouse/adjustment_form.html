@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Lập Đề Nghị Điều Chỉnh Lô {{ lot.lot_code }} (WHS-05) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-lots/{{ lot.lot_code }}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại hồ sơ lô {{ lot.lot_code }}
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">Đề Nghị Điều Chỉnh Chứng Từ (WHS-05): {{ lot.lot_code }}</h1>
+        </div>
+        <span class="badge rounded-0 bg-primary fs-6">{{ lot.status }}</span>
+    </div>
+
+    <div class="alert alert-light rounded-0 border small mb-3">
+        <i class="bi bi-info-circle text-primary me-1"></i>
+        <strong>Giới hạn BR-12 &amp; POL-WHS-002:</strong> Chỉ điều chỉnh giảm nhập thừa hoặc hoàn nhập xuất thừa trên chứng từ đã xác nhận (<strong>POSTED</strong>). Không dùng để chuyển lô, đổi đơn vị, mở lại đơn <strong>COMPLETED</strong> hoặc ghi thay phiếu nhập/xuất thực tế mới.
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger rounded-0 border small mb-3">
+        <i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}
+    </div>
+    {% endif %}
+
+    {% if sources %}
+    <div class="card rounded-0 border shadow-sm whs-adj-reveal">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-file-earmark-diff me-1 text-primary"></i> Biểu Mẫu Đề Nghị Điều Chỉnh (TPL-WHS-001)
+        </div>
+        <div class="card-body">
+            <form method="post" action="/warehouse-lots/{{ lot.lot_code }}/adjustments" enctype="multipart/form-data" class="row g-3">
+                <div class="col-md-12">
+                    <label for="source_key" class="form-label fw-semibold small">
+                        Chọn Dòng Chứng Từ Nguồn (POSTED) <span class="text-danger">*</span>
+                    </label>
+                    <select id="source_key" name="source_key" class="form-select rounded-0" required>
+                        <option value="">-- Chọn phiếu nguồn và dòng hàng --</option>
+                        {% for src in sources %}
+                        {% set skey = src.adjustment_type ~ ':' ~ src.receipt_code ~ ':' ~ (src.source_line_id|string) %}
+                        <option value="{{ skey }}" {% if form_data.get('source_key') == skey %}selected{% endif %}>
+                            [{{ 'GIẢM NHẬP' if src.adjustment_type == 'INBOUND_DECREASE' else 'HOÀN NHẬP XUẤT' }}] {{ src.receipt_code }} · {{ src.item_code }} ({{ src.counting_unit }}) — Gốc: {{ src.original_quantity }} | Đã điều chỉnh duyệt: {{ src.already_adjusted_quantity }} | Tồn lô: {{ src.current_lot_stock_quantity }} | Tối đa cho phép: {{ src.max_allowed_quantity }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-text text-muted small">Mỗi chứng từ điều chỉnh gắn với 1 dòng nguồn duy nhất để kiểm soát hạn mức BR-12.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label for="adjustment_quantity" class="form-label fw-semibold small">
+                        Số Lượng Điều Chỉnh <span class="text-danger">*</span>
+                    </label>
+                    <input type="number" min="1" step="1" id="adjustment_quantity" name="adjustment_quantity" value="{{ form_data.get('adjustment_quantity', '') }}" class="form-control rounded-0" required>
+                    <div class="form-text text-muted small">Số nguyên dương, không vượt phần còn điều chỉnh và tồn hiện tại (nếu giảm nhập).</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label for="requested_at" class="form-label fw-semibold small">
+                        Thời Điểm Đề Nghị (Asia/Ho_Chi_Minh) <span class="text-danger">*</span>
+                    </label>
+                    <input type="datetime-local" id="requested_at" name="requested_at" value="{{ form_data.get('requested_at', '') }}" class="form-control rounded-0" required>
+                    <div class="form-text text-muted small">Không vượt quá thời điểm hiện tại (+15 phút).</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label for="evidence_file" class="form-label fw-semibold small">Tệp Bằng Chứng Đính Kèm (Tùy chọn)</label>
+                    <input type="file" id="evidence_file" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png" class="form-control rounded-0">
+                    <div class="form-text text-muted small">Chỉ nhận PDF, JPG, PNG tối đa 5 MB (NFR-07).</div>
+                </div>
+
+                <div class="col-md-12">
+                    <label for="reason" class="form-label fw-semibold small">
+                        Lý Do Điều Chỉnh <span class="text-danger">*</span>
+                    </label>
+                    <textarea id="reason" name="reason" rows="3" class="form-control rounded-0" minlength="3" maxlength="1000" required placeholder="Mô tả rõ nguyên nhân ghi nhận sai số lượng trên chứng từ nguồn...">{{ form_data.get('reason', '') }}</textarea>
+                    <div class="form-text text-muted small">Bắt buộc tối thiểu 3 ký tự, lưu vết kiểm toán BR-17 và trình Quản lý (MGR) phê duyệt.</div>
+                </div>
+
+                <div class="col-12 d-flex justify-content-end gap-2">
+                    <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-secondary rounded-0 fw-semibold">Hủy Bỏ</a>
+                    <button type="submit" class="btn btn-primary rounded-0 fw-semibold">
+                        <i class="bi bi-send me-1"></i> Gửi Đề Nghị Phê Duyệt (PENDING)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="card rounded-0 border shadow-sm">
+        <div class="card-body text-center py-4 text-muted small">
+            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+            Lô hàng hiện chưa có chứng từ POSTED khả dụng để đề nghị điều chỉnh hoặc lô/đơn không ở trạng thái cho phép.
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-adj-reveal", { y: 10, opacity: 0, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

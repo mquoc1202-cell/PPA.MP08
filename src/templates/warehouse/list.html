@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Kho Trung Chuyển &amp; Hồ Sơ Lô (WHS-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">WHS-01 • MỘT KHO TRUNG CHUYỂN (KHÔNG QUẢN LÝ KỆ) • BR-10</span>
+            <h1 class="h3 fw-bold mb-0">Đơn Kho Chờ Nhận &amp; Hồ Sơ Lô Hàng</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/warehouse-inventory" class="btn btn-outline-primary rounded-0 btn-sm fw-semibold">
+                <i class="bi bi-search me-1"></i> Tra Cứu Tồn &amp; Vận Tải (WHS-04)
+            </a>
+            {% if current_user.role == 'WHS' %}
+            <span class="badge bg-success"><i class="bi bi-shield-check me-1"></i>WHS Thao Tác Lô Hàng</span>
+            {% else %}
+            <span class="badge bg-info text-dark"><i class="bi bi-eye me-1"></i>Chế Độ Chỉ Đọc ({{ current_user.role }})</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger border small mb-4">
+        <i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}
+    </div>
+    {% endif %}
+
+    {% if current_user.role == 'WHS' %}
+    {% set cfd = create_form_data if create_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-box-seam me-1 text-primary"></i> Tạo / Chuẩn Bị Hồ Sơ Lô 1-1 Từ Đơn Kho CONFIRMED (WHS-01)
+        </div>
+        <div class="card-body">
+            <form method="post" action="/warehouse-lots/create" class="row g-3">
+                <input type="hidden" name="idempotency_key" value="{{ cfd.get('idempotency_key', '') }}">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="order_code">Mã đơn kho (ORD-...) <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="order_code" name="order_code" value="{{ cfd.get('order_code', '') }}" required placeholder="ORD-YYYYMMDD-XXXXXX">
+                    <div class="form-text text-muted">Tối đa 1 lô / đơn; khách hàng khóa theo đơn gốc.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="expected_inbound_time">Thời điểm nhập dự kiến</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="expected_inbound_time" name="expected_inbound_time" value="{{ cfd.get('expected_inbound_time', '') }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="expected_outbound_time">Thời điểm xuất dự kiến</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="expected_outbound_time" name="expected_outbound_time" value="{{ cfd.get('expected_outbound_time', '') }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="item_code">Mã hàng <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="item_code" name="item_code" value="{{ cfd.get('item_code', '') }}" required placeholder="SKU-001">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="item_description">Tên / Mô tả hàng <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="item_description" name="item_description" value="{{ cfd.get('item_description', '') }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="counting_unit">Đơn vị đếm <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="counting_unit" name="counting_unit" value="{{ cfd.get('counting_unit', '') }}" required placeholder="Kiện / Pallet">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="planned_quantity">Số lượng dự kiến <span class="text-danger">*</span></label>
+                    <input type="number" min="1" step="1" class="form-control form-control-sm" id="planned_quantity" name="planned_quantity" value="{{ cfd.get('planned_quantity', '') }}" required>
+                    <div class="form-text text-muted">Không tự làm tăng tồn (tồn = 0).</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="storage_requirements">Yêu cầu bảo quản trước khi nhận</label>
+                    <textarea class="form-control form-control-sm" id="storage_requirements" name="storage_requirements" rows="2" maxlength="2000">{{ cfd.get('storage_requirements', '') }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="handling_notes">Ghi chú tiếp nhận kho</label>
+                    <textarea class="form-control form-control-sm" id="handling_notes" name="handling_notes" rows="2" maxlength="2000">{{ cfd.get('handling_notes', '') }}</textarea>
+                </div>
+
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+                        <i class="bi bi-plus-square me-1"></i> Tạo / Chuẩn Bị Hồ Sơ Lô (Tồn = 0)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-body p-3">
+            <form method="get" action="/warehouse-lots" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_status">Trạng thái lô</label>
+                    <select class="form-select form-select-sm" id="filter_status" name="status">
+                        <option value="">-- Tất cả --</option>
+                        <option value="WAITING_RECEIPT" {% if filter_status == 'WAITING_RECEIPT' %}selected{% endif %}>WAITING_RECEIPT (Chờ nhận)</option>
+                        <option value="IN_STORAGE" {% if filter_status == 'IN_STORAGE' %}selected{% endif %}>IN_STORAGE (Đang lưu)</option>
+                        <option value="COMPLETED" {% if filter_status == 'COMPLETED' %}selected{% endif %}>COMPLETED</option>
+                        <option value="CANCELLED" {% if filter_status == 'CANCELLED' %}selected{% endif %}>CANCELLED</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="filter_search">Tìm theo mã lô, mã đơn kho hoặc khách hàng</label>
+                    <input type="text" class="form-control form-control-sm" id="filter_search" name="search" value="{{ filter_search or '' }}" placeholder="LOT-, ORD-, CUS-, Tên khách hàng...">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i> Lọc Hồ Sơ</button>
+                    <a href="/warehouse-lots" class="btn btn-outline-secondary btn-sm">Xóa</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Lô</th>
+                        <th>Đơn Kho</th>
+                        <th>Khách Hàng</th>
+                        <th>Trạng Thái</th>
+                        <th>Dự Kiến Nhập / Xuất</th>
+                        <th>Số Dòng</th>
+                        <th class="text-end pe-3">Thao Tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-bold">{{ item.lot_code }}</td>
+                        <td class="small">{{ item.order_code or '-' }}</td>
+                        <td class="small">{{ item.customer_name }}</td>
+                        <td>
+                            <span class="badge {% if item.status == 'COMPLETED' %}bg-success{% elif item.status == 'IN_STORAGE' %}bg-primary{% elif item.status == 'WAITING_RECEIPT' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ item.status }}
+                            </span>
+                        </td>
+                        <td class="small">{{ item.expected_inbound_display }} → {{ item.expected_outbound_display }}</td>
+                        <td class="small">{{ item.line_count }}</td>
+                        <td class="text-end pe-3">
+                            <a href="/warehouse-lots/{{ item.lot_code }}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye me-1"></i> Chi Tiết
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có hồ sơ lô kho nào trong danh mục hoặc không khớp bộ lọc.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_pages > 1 %}
+        <div class="card-footer bg-light d-flex justify-content-between align-items-center small">
+            <span>Tổng số: <strong>{{ total_items }}</strong> hồ sơ lô | Trang {{ page }}/{{ total_pages }}</span>
+            <div class="d-flex gap-1">
+                {% if page > 1 %}
+                <a class="btn btn-outline-secondary btn-sm" href="/warehouse-lots?page={{ page - 1 }}&status={{ filter_status }}&search={{ filter_search }}">Trước</a>
+                {% endif %}
+                {% if page < total_pages %}
+                <a class="btn btn-outline-secondary btn-sm" href="/warehouse-lots?page={{ page + 1 }}&status={{ filter_status }}&search={{ filter_search }}">Sau</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if pending_orders %}
+    <div class="card border shadow-sm mt-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-clipboard-check me-1 text-primary"></i> Đơn Kho Đã Xác Nhận (CONFIRMED) Liên Quan
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Đơn</th>
+                        <th>Khách Hàng</th>
+                        <th>Lịch Dự Kiến</th>
+                        <th>Hồ Sơ Lô 1-1</th>
+                        <th class="text-end pe-3">Chuẩn Bị</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for po in pending_orders %}
+                    <tr>
+                        <td class="fw-bold">{{ po.order_code }}</td>
+                        <td class="small">{{ po.customer.name if po.customer else '-' }}</td>
+                        <td class="small">{{ po.committed_schedule_summary or '-' }}</td>
+                        <td class="small">{{ po.warehouse_lot.lot_code if po.warehouse_lot else 'Chưa tạo lô' }}</td>
+                        <td class="text-end pe-3">
+                            {% if po.warehouse_lot %}
+                            <a href="/warehouse-lots/{{ po.warehouse_lot.lot_code }}" class="btn btn-outline-primary btn-sm">Mở Lô</a>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">Chờ WHS tạo lô</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

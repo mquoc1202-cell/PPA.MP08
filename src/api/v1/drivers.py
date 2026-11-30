@@ -31,6 +31,7 @@ def list_drivers(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     service: DriverService = Depends(get_driver_service),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     items, total = service.list_drivers(status=status, search=search, page=page, page_size=page_size)
     data = [DriverDetailResponse.model_validate(d) for d in items]
@@ -58,6 +59,7 @@ def create_driver(
 def get_driver(
     id: int,
     service: DriverService = Depends(get_driver_service),
+    current_user: UserSession = Depends(require_role(["DSP", "SAL", "MGR"])),
 ):
     driver = service.get_driver_by_id(id)
     return ApiResponse(

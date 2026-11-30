@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_edit %}Chỉnh Sửa Phiếu Xuất {{ receipt.receipt_code }}{% else %}Lập Phiếu Xuất Kho (WHS-03){% endif %} - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <a href="/warehouse-lots/{{ lot.lot_code }}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại hồ sơ lô {{ lot.lot_code }}
+            </a>
+            <h1 class="h3 fw-bold mt-1 mb-0 text-uppercase">
+                {% if is_edit %}
+                Chỉnh Sửa Phiếu Xuất Nháp: {{ receipt.receipt_code }}
+                {% else %}
+                Lập Phiếu Xuất Kho Từng Phần (TPL-WHS-001)
+                {% endif %}
+            </h1>
+        </div>
+        <div>
+            <span class="badge rounded-0 bg-primary fs-6">
+                Lô {{ lot.lot_code }} · {{ lot.status }}
+            </span>
+        </div>
+    </div>
+
+    <div class="alert alert-warning rounded-0 border small mb-3">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        <strong>Lưu ý quan trọng:</strong> Phiếu xuất nháp (<strong>DRAFT</strong>) hiển thị tồn hiện tại, <strong>chưa trừ tồn và không giữ trước số lượng</strong>; tồn kho thực tế sẽ được kiểm tra lại tại thời điểm xác nhận <strong>POSTED</strong>.
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger rounded-0 border small mb-3">
+        <i class="bi bi-exclamation-octagon me-1"></i> {{ error_message }}
+    </div>
+    {% endif %}
+
+    {% set fd = form_data if form_data is defined else {} %}
+    <form method="post"
+          action="{% if is_edit %}/warehouse-lots/{{ lot.lot_code }}/outbound-receipts/{{ receipt.receipt_code }}/update{% else %}/warehouse-lots/{{ lot.lot_code }}/outbound-receipts{% endif %}"
+          class="whs-reveal">
+        {% if is_edit %}
+        <input type="hidden" name="version" value="{{ receipt.version }}">
+        {% endif %}
+
+        <div class="card rounded-0 border shadow-sm mb-4">
+            <div class="card-header bg-light fw-bold">
+                <i class="bi bi-box-arrow-up-right me-1 text-primary"></i> Thông Tin Xuất Kho &amp; Vận Tải Liên Kết (TPL-WHS-001)
+            </div>
+            <div class="card-body">
+                <div class="row g-3 small mb-3 pb-2 border-bottom">
+                    <div class="col-md-3"><strong>Đơn kho 1-1:</strong> {{ lot.order_code or '-' }}</div>
+                    <div class="col-md-3"><strong>Khách hàng:</strong> {{ lot.customer_name }}</div>
+                    <div class="col-md-3"><strong>Trạng thái lô:</strong> {{ lot.status }}</div>
+                    <div class="col-md-3"><strong>Trạng thái đơn:</strong> {{ lot.order_status or '-' }}</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="issued_at">
+                            Thời điểm xuất kho <span class="text-danger">*</span>
+                        </label>
+                        <input type="datetime-local" class="form-control rounded-0 form-control-sm" id="issued_at" name="issued_at"
+                               value="{{ fd.get('issued_at', receipt.issued_at_iso if receipt else '') }}" required>
+                        <div class="form-text text-muted">Giờ địa phương (Asia/Ho_Chi_Minh), không vượt quá +15 phút tương lai.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="recipient_name">
+                            Người nhận hàng <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control rounded-0 form-control-sm" id="recipient_name" name="recipient_name"
+                               maxlength="150" value="{{ fd.get('recipient_name', receipt.recipient_name if receipt else '') }}"
+                               placeholder="VD: Nguyễn Văn Nhận (Tài xế / Đại diện nhận)" required>
+                        <div class="form-text text-muted">Họ tên người trực tiếp nhận hàng tại cửa kho.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold" for="destination_unit">
+                            Điểm / đơn vị nhận <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" class="form-control rounded-0 form-control-sm" id="destination_unit" name="destination_unit"
+                               maxlength="255" value="{{ fd.get('destination_unit', receipt.destination_unit if receipt else '') }}"
+                               placeholder="VD: Kho Trung Tâm Bình Dương / Nhà máy A" required>
+                        <div class="form-text text-muted">Điểm đến hoặc đơn vị tiếp nhận lô hàng xuất.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="linked_transport_order_code">
+                            Đơn vận tải liên kết (Tùy chọn - WHS-04)
+                        </label>
+                        {% set selected_t = fd.get('linked_transport_order_code', receipt.linked_transport_order_code if receipt and receipt.linked_transport_order_code else '') %}
+                        <select class="form-select rounded-0 form-select-sm" id="linked_transport_order_code" name="linked_transport_order_code">
+                            <option value="">-- Không liên kết đơn vận tải --</option>
+                            {% for tc in transport_candidates %}
+                            <option value="{{ tc.order_code }}" {% if selected_t == tc.order_code %}selected{% endif %}>
+                                {{ tc.order_code }} ({{ tc.trip_reference_code or '-' }} · {{ tc.order_status }}) · Lấy: {{ tc.pickup_address or '-' }} -> {{ tc.delivery_address or '-' }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text text-muted">Chỉ liệt kê đơn vận tải (FREIGHT) cùng khách hàng, chưa hủy và có điểm lấy là kho.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="notes">Ghi chú giao nhận xuất kho</label>
+                        <textarea class="form-control rounded-0 form-control-sm" id="notes" name="notes" rows="2" maxlength="2000">{{ fd.get('notes', receipt.notes if receipt and receipt.notes else '') }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card rounded-0 border shadow-sm mb-4">
+            <div class="card-header bg-light fw-bold">
+                <i class="bi bi-boxes me-1 text-primary"></i> Dòng Hàng Xuất Từng Phần (Hiển Thị Tồn Hiện Tại, Không Giữ Trước)
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã Hàng</th>
+                            <th>Tên Hàng</th>
+                            <th>Đơn Vị</th>
+                            <th>Tồn Hiện Tại (Khả Dụng)</th>
+                            <th>Đã Xuất Trước</th>
+                            <th>SL Xuất Đợt Này <span class="text-danger">*</span></th>
+                            <th>Ghi Chú Dòng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set rline_map = {} %}
+                        {% if receipt %}
+                            {% for rl in receipt.lines %}
+                                {% set _ = rline_map.update({rl.warehouse_lot_line_id: rl}) %}
+                            {% endfor %}
+                        {% endif %}
+                        {% if lot.lines %}
+                        {% for ln in lot.lines %}
+                        {% set existing_rl = rline_map.get(ln.id) %}
+                        {% set q_val = fd.get('qty_' ~ ln.id, existing_rl.issued_quantity if existing_rl else '') %}
+                        {% set n_val = fd.get('line_notes_' ~ ln.id, existing_rl.line_notes if existing_rl and existing_rl.line_notes else '') %}
+                        <tr>
+                            <td class="fw-bold">{{ ln.item_code }}</td>
+                            <td>{{ ln.item_description }}</td>
+                            <td><span class="badge rounded-0 bg-secondary">{{ ln.counting_unit }}</span></td>
+                            <td class="fw-bold text-primary">{{ ln.current_stock_quantity }}</td>
+                            <td>{{ ln.total_issued_quantity }}</td>
+                            <td style="width: 150px;">
+                                <input type="number" min="0" step="1" class="form-control rounded-0 form-control-sm"
+                                       name="qty_{{ ln.id }}" value="{{ q_val }}" placeholder="Bỏ trống nếu không xuất">
+                            </td>
+                            <td>
+                                <input type="text" class="form-control rounded-0 form-control-sm" maxlength="500"
+                                       name="line_notes_{{ ln.id }}" value="{{ n_val }}" placeholder="Ghi chú riêng (nếu có)">
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted small">
+                                <i class="bi bi-inbox fs-2 d-block mb-2"></i> Lô hàng chưa có dòng hàng nào.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-light d-flex justify-content-between align-items-center">
+                <a href="/warehouse-lots/{{ lot.lot_code }}" class="btn btn-outline-secondary rounded-0 btn-sm">
+                    Hủy Bỏ
+                </a>
+                <button type="submit" class="btn btn-primary rounded-0 btn-sm fw-semibold">
+                    <i class="bi bi-file-earmark-plus me-1"></i>
+                    {% if is_edit %}Lưu Cập Nhật Nháp (DRAFT){% else %}Lưu Phiếu Xuất Nháp (DRAFT){% endif %}
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        gsap.from(".whs-reveal", { opacity: 0, y: 12, duration: 0.25, ease: "power2.out" });
+    }
+});
+</script>
+{% endblock %}

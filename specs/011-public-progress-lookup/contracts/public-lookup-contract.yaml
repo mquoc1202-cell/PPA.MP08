@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: Freight Transportation Public Progress Lookup API & SSR Contract (PUB-04)
+  version: 1.0.0
+  description: >
+    Giao diện tra cứu tiến độ công khai dành cho khách hàng GST (không đăng nhập).
+    Áp dụng BR-05 (1 yêu cầu tối đa 1 đơn, dùng chung token), BR-18 (chỉ trả dữ liệu công khai),
+    NFR-03 (token trong body POST, không đặt trên URL, chặn tạm 10 lần sai/IP trong 15 phút),
+    NFR-08 (không log token/hash), NFR-12 (làm sạch/từ chối đầu vào chứa script).
+
+paths:
+  /lookup:
+    get:
+      summary: Hiển thị trang biểu mẫu tra cứu tiến độ công khai (SSR)
+      tags: ["Public Website (PUB-04)"]
+      responses:
+        "200":
+          description: Trả HTML biểu mẫu tra cứu công khai kèm hướng dẫn FAQ/POL-PUB-002 (Cache-Control no-store).
+    post:
+      summary: Thực hiện tra cứu tiến độ qua biểu mẫu web (SSR POST — không đưa token vào URL)
+      tags: ["Public Website (PUB-04)"]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [lookup_code, lookup_token]
+              properties:
+                lookup_code:
+                  type: string
+                  description: Mã yêu cầu (REQ-...) hoặc Mã đơn dịch vụ (ORD-...)
+                lookup_token:
+                  type: string
+                  description: Token tra cứu bí mật được cấp từ PUB-03 hoặc SAL cấp lại
+      responses:
+        "200":
+          description: Hiển thị kết quả tiến độ công khai tuân thủ BR-18 (Cache-Control no-store).
+        "400":
+          description: Thiếu trường bắt buộc hoặc đầu vào chứa ký tự/script không hợp lệ (NFR-12).
+        "404":
+          description: Thông báo lỗi chung (sai mã, sai token, token bị thu hồi hoặc hết hiệu lực — không phân biệt oracle).
+        "429":
+          description: Vượt quá 10 lần tra cứu thất bại/IP trong 15 phút (NFR-03); thông báo chặn tạm chung.
+
+  /api/v1/public/lookup:
+    post:
+      summary: API tra cứu tiến độ công khai theo mã hồ sơ và token (PUB-04)
+      tags: ["Public Progress Lookup API (PUB-04)"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicLookupRequest"
+      responses:
+        "200":
+          description: Tra cứu thành công; chỉ trả khung dữ liệu công khai allowlist BR-18 (Cache-Control no-store).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/PublicProgressView"
+                  error:
+                    nullable: true
+                    example: null
+                  meta:
+                    type: object
+                    properties:
+                      lookup_matched_by:
+                        type: string
+                        enum: [REQUEST_CODE, ORDER_CODE]
+        "400":
+          description: Đầu vào không hợp lệ hoặc chứa mã kịch bản nguy hiểm (NFR-12).
+        "404":
+          description: Thông báo chung cho mọi trường hợp không tìm thấy / sai token / token bị thu hồi / hết hiệu lực (NFR-03).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericLookupErrorResponse"
+        "422":
+          description: Lỗi cấu trúc payload Pydantic (thiếu trường bắt buộc hoặc độ dài sai).
+        "429":
+          description: Chặn tạm sau 10 lần tra cứu thất bại/IP trong 15 phút (NFR-03). Không chặn các trang công khai khác.
+
+components:
+  schemas:
+    PublicLookupRequest:
+      type: object
+      required: [lookup_code, lookup_token]
+      properties:
+        lookup_code:
+          type: string
+          minLength: 3
+          maxLength: 40
+          example: "REQ-20261127-UAT001"
+        lookup_token:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    PublicMilestoneItem:
+      type: object
+      properties:
+        title:
+          type: string
+        stage_code:
+          type: string
+        occurred_at_display:
+          type: string
+          example: "27/11/2026 14:10 (Asia/Ho_Chi_Minh)"
+        detail:
+          type: string
+          nullable: true
+
+    PublicSupportInfo:
+      type: object
+      properties:
+        hotline:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        working_hours:
+          type: string
+          nullable: true
+        guidance_note:
+          type: string
+
+    PublicProgressView:
+      type: object
+      properties:
+        request_code:
+          type: string
+        order_code:
+          type: string
+          nullable: true
+        service_type:
+          type: string
+          enum: [FREIGHT, RENTAL, WAREHOUSE]
+        service_type_label:
+          type: string
+        request_status:
+          type: string
+        request_status_label:
+          type: string
+        public_status:
+          type: string
+        public_status_label:
+          type: string
+        public_status_badge:
+          type: string
+        has_order:
+          type: boolean
+        submitted_at_display:
+          type: string
+        last_updated_at_display:
+          type: string
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMilestoneItem"
+        support_info:
+          $ref: "#/components/schemas/PublicSupportInfo"
+
+    GenericLookupErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        data:
+          nullable: true
+          example: null
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "LOOKUP_NOT_FOUND_OR_INVALID"
+            message:
+              type: string
+              example: "Không tìm thấy hồ sơ khớp với mã và token đã nhập, hoặc thông tin tra cứu không còn hiệu lực."
+        meta:
+          type: object

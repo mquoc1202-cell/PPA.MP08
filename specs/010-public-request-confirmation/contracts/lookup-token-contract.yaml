@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Lookup Token Confirmation & SAL Management (PUB-03)
+  version: 1.0.0
+  description: >
+    Hợp đồng hiển thị token tra cứu 128-bit+ trên trang xác nhận PUB-03 và API/SSR quản lý
+    thu hồi / cấp lại token cho vai trò SAL theo NFR-03, NFR-08 và BR-17.
+paths:
+  /requests/confirmation:
+    get:
+      summary: Hiển thị trang xác nhận kèm mã yêu cầu và token tra cứu một lần
+      description: >
+        Đọc request_code và lookup_token từ signed HTTP-Only session (không ở URL).
+        Gắn Cache-Control: no-store. Trả về mã yêu cầu, thời điểm, loại dịch vụ,
+        tóm tắt nhu cầu, thông tin liên hệ, token tra cứu kèm hướng dẫn lưu giữ riêng
+        và thông báo phân biệt đã tiếp nhận với đã giữ xe / chốt giá.
+      responses:
+        "200":
+          description: HTML xác nhận tiếp nhận kèm token tra cứu
+        "303":
+          description: Không có phiên vừa gửi -> chuyển về /requests/new
+
+  /sales/requests/token:
+    get:
+      summary: Giao diện nội bộ SAL tra cứu trạng thái token của yêu cầu
+      parameters:
+        - name: request_code
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: HTML tra cứu và lịch sử kiểm toán token (yêu cầu đăng nhập vai trò SAL)
+        "303":
+          description: Chưa đăng nhập -> chuyển tới /login
+        "403":
+          description: Không thuộc vai trò SAL
+
+  /sales/requests/{request_code}/token/reissue:
+    post:
+      summary: SAL thu hồi token cũ và cấp lại token mới (SSR)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Hiển thị token mới một lần kèm Cache-Control no-store và audit log mới
+        "400":
+          description: Thiếu lý do xác minh thủ công
+        "403":
+          description: Không thuộc vai trò SAL
+        "404":
+          description: Không tìm thấy mã yêu cầu
+
+  /sales/requests/{request_code}/token/revoke:
+    post:
+      summary: SAL thu hồi token tra cứu đang hoạt động (SSR)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Đã thu hồi token và cập nhật audit log
+        "400":
+          description: Thiếu lý do hoặc không có token đang hoạt động
+        "403":
+          description: Không thuộc vai trò SAL
+
+  /api/v1/sales/requests/{request_code}/token:
+    get:
+      summary: API lấy trạng thái token và lịch sử kiểm toán (chỉ SAL)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ApiResponse chứa SalRequestTokenSummary
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Không thuộc vai trò SAL
+        "404":
+          description: Không tìm thấy mã yêu cầu
+
+  /api/v1/sales/requests/{request_code}/token/reissue:
+    post:
+      summary: API thu hồi token cũ và cấp lại token mới 128-bit+ (chỉ SAL)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        "200":
+          description: ApiResponse chứa SalTokenReissueResponse với token mới một lần
+        "400":
+          description: Lý do không hợp lệ
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Không thuộc vai trò SAL
+        "404":
+          description: Không tìm thấy mã yêu cầu
+
+  /api/v1/sales/requests/{request_code}/token/revoke:
+    post:
+      summary: API thu hồi token đang hoạt động (chỉ SAL)
+      parameters:
+        - name: request_code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        "200":
+          description: ApiResponse chứa SalRequestTokenSummary sau khi thu hồi
+        "400":
+          description: Lý do không hợp lệ hoặc không có token ACTIVE
+        "401":
+          description: Chưa đăng nhập
+        "403":
+          description: Không thuộc vai trò SAL
+        "404":
+          description: Không tìm thấy mã yêu cầu

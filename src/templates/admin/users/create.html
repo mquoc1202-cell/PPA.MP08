@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Tạo Tài Khoản Mới (ADM-02) - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <div class="overline text-primary mb-1">ADM-02 • CẤP TÀI KHOẢN NỘI BỘ</div>
+        <h1 class="h4 fw-bold mb-0">TẠO TÀI KHOẢN MỚI</h1>
+    </div>
+    <a href="/admin/users" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
+    </a>
+</div>
+
+<div class="card border shadow-sm">
+    <div class="card-body p-4">
+        {% if error_message %}
+        <div class="alert alert-danger border mb-3">
+            <i class="bi bi-x-circle-fill me-2"></i>{{ error_message }}
+        </div>
+        {% endif %}
+
+        <form method="post" action="/admin/users/create">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Tên đăng nhập <span class="text-danger">*</span></label>
+                    <input type="text" name="username" value="{{ form_data.username }}" class="form-control" required minlength="3" maxlength="50">
+                    <div class="form-text text-muted">Tối thiểu 3 ký tự, duy nhất, không chứa khoảng trắng.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Tên hiển thị <span class="text-danger">*</span></label>
+                    <input type="text" name="full_name" value="{{ form_data.full_name }}" class="form-control" required maxlength="100">
+                    <div class="form-text text-muted">Họ tên nhân viên hoặc chức danh hiển thị trên giao diện.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Mật khẩu ban đầu <span class="text-danger">*</span></label>
+                    <input type="password" name="initial_password" class="form-control" required minlength="8" autocomplete="new-password">
+                    <div class="form-text text-muted">Tối thiểu 8 ký tự. Nhân viên bắt buộc đổi mật khẩu ở lần đăng nhập đầu.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Trạng thái ban đầu <span class="text-danger">*</span></label>
+                    <select name="status" class="form-select">
+                        <option value="ACTIVE" {% if form_data.status == 'ACTIVE' %}selected{% endif %}>ACTIVE (Hoạt động)</option>
+                        <option value="LOCKED" {% if form_data.status == 'LOCKED' %}selected{% endif %}>LOCKED (Khóa)</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Vai trò được gán (có thể chọn nhiều vai trò kiêm nhiệm) <span class="text-danger">*</span></label>
+                    <div class="row g-2 p-3 border bg-light">
+                        {% for r in valid_roles %}
+                        <div class="col-md-4 col-sm-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="roles" value="{{ r }}" id="role_{{ r }}" {% if r in form_data.roles %}checked{% endif %}>
+                                <label class="form-check-label fw-semibold" for="role_{{ r }}">{{ r }}</label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text text-muted">Người chỉ có ADM không tự có quyền nghiệp vụ kinh doanh/kho/thu tiền; muốn kiêm nhiệm phải chọn thêm vai trò tương ứng.</div>
+                </div>
+            </div>
+            <div class="mt-4 d-flex justify-content-end gap-2">
+                <a href="/admin/users" class="btn btn-outline-secondary">Hủy</a>
+                <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i> Tạo Tài Khoản
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

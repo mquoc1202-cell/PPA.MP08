@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: Freight ERP - Operations & Finance Dashboard API (ADM-05)
+  version: 1.0.0
+paths:
+  /api/v1/dashboard/summary:
+    get:
+      summary: Lấy chỉ số tổng quan vận hành & tài chính theo phạm vi quyền của vai trò hiện tại
+      parameters:
+        - name: from_date
+          in: query
+          schema: { type: string, format: date }
+        - name: to_date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Snapshot + chỉ số phát sinh (miền ngoài quyền trả null) }
+        "400": { description: Khoảng ngày không hợp lệ (from_date > to_date) }
+        "401": { description: Chưa đăng nhập }
+  /api/v1/dashboard/drilldown/{metric_key}:
+    get:
+      summary: Lấy danh sách chi tiết khớp với thẻ chỉ số trên dashboard (có kiểm tra quyền)
+      parameters:
+        - name: metric_key
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [new_requests, unassigned_requests, overdue_trips, overdue_rentals, lots_with_stock, overdue_receivables]
+      responses:
+        "200": { description: Danh sách bản ghi khớp số đếm trên thẻ }
+        "403": { description: Vai trò không có quyền xem chỉ số này }

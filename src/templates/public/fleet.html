@@ -1,0 +1,64 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">NĂNG LỰC PHƯƠNG TIỆN THAM KHẢO</span>
+        <h1 class="h2 fw-bold mb-2">{{ page.title }}</h1>
+        {% if page.summary %}
+        <p class="text-muted mb-3">{{ page.summary }}</p>
+        {% endif %}
+        <div class="public-card p-3 small">
+            {{ page.body_html | safe }}
+        </div>
+    </div>
+
+    {% set vehicles = page.metadata.get("vehicle_classes", []) %}
+    {% if vehicles %}
+    <div class="public-card table-responsive mb-4 gsap-reveal">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Loại Phương Tiện</th>
+                    <th>Tải Trọng Tham Khảo</th>
+                    <th>Kích Thước Thùng Tham Khảo</th>
+                    <th>Mục Đích Phù Hợp</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in vehicles %}
+                <tr>
+                    <td class="fw-bold">{{ v.name }}</td>
+                    <td><span class="badge bg-primary">{{ v.capacity_kg }}</span></td>
+                    <td class="small">{{ v.dimensions }}</td>
+                    <td class="small text-muted">{{ v.usage }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="public-card p-5 text-center text-muted mb-4">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        Chưa có bảng thông số xe tham khảo nào được xuất bản.
+    </div>
+    {% endif %}
+
+    {% if page.reference_price_note %}
+    <div class="public-price-note small mb-4">
+        <strong>{{ page.reference_price_note }}</strong> — {{ page.price_disclaimer }}
+    </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2">
+        <a href="/requests/new?service=FREIGHT" class="btn btn-primary">
+            <i class="bi bi-truck me-1"></i> Gửi Yêu Cầu Vận Tải
+        </a>
+        <a href="/requests/new?service=RENTAL" class="btn btn-outline-primary">
+            <i class="bi bi-key me-1"></i> Gửi Yêu Cầu Thuê Xe
+        </a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ service.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="/">Trang Chủ</a></li>
+            <li class="breadcrumb-item"><a href="/services">Dịch Vụ</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ service.title }}</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4">
+        <div class="col-lg-8 gsap-reveal">
+            <div class="public-card p-4 mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="overline text-primary">CHI TIẾT DỊCH VỤ</span>
+                    {% if service.service_code %}
+                    <span class="badge bg-primary">{{ service.service_code }}</span>
+                    {% endif %}
+                </div>
+                <h1 class="h2 fw-bold mb-3">{{ service.title }}</h1>
+                {% if service.summary %}
+                <p class="lead text-muted mb-4" style="font-weight: 300;">{{ service.summary }}</p>
+                {% endif %}
+                <div class="mb-4">
+                    {{ service.body_html | safe }}
+                </div>
+                {% if service.reference_price_note %}
+                <div class="public-price-note mb-3">
+                    <div class="fw-bold text-dark mb-1">
+                        <i class="bi bi-tag me-1 text-primary"></i> Mức Giá Tham Khảo
+                    </div>
+                    <div class="mb-1">{{ service.reference_price_note }}</div>
+                    <div class="small text-muted">{{ service.price_disclaimer }}</div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if service.metadata.get("required_inputs") %}
+            <div class="public-card p-4">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-list-check text-primary me-2"></i>Thông Tin Cần Chuẩn Bị Khi Gửi Yêu Cầu</h2>
+                <ul class="mb-0 small text-body">
+                    {% for item in service.metadata.get("required_inputs", []) %}
+                    <li class="mb-1">{{ item }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4 gsap-reveal">
+            <div class="public-card p-4 mb-3">
+                <span class="overline text-primary d-block mb-2">HÀNH ĐỘNG TIẾP THEO</span>
+                <h2 class="h6 fw-bold mb-3">Đăng Ký Tư Vấn Dịch Vụ Này</h2>
+                <div class="d-grid gap-2 mb-3">
+                    <a href="/requests/new{% if service.service_code %}?service={{ service.service_code }}{% endif %}" class="btn btn-primary fw-semibold">
+                        <i class="bi bi-send me-1"></i> Gửi Yêu Cầu Dịch Vụ
+                    </a>
+                </div>
+                {% set cmeta = contact_info.metadata if contact_info and contact_info.metadata else {} %}
+                <hr>
+                <div class="small text-muted mb-2">Hoặc liên hệ trực tiếp với bộ phận Kinh doanh:</div>
+                <div class="d-grid gap-2">
+                    <a href="tel:{{ cmeta.get('hotline', '19001088') }}" class="btn btn-sm btn-outline-dark text-start">
+                        <i class="bi bi-telephone me-2 text-primary"></i>Gọi {{ cmeta.get('hotline_display', '1900 1088') }}
+                    </a>
+                    <a href="mailto:{{ cmeta.get('email', 'contact@freight-logistics.vn') }}?subject=Tu%20van%20{{ service.service_code or 'DICH_VU' }}" class="btn btn-sm btn-outline-dark text-start">
+                        <i class="bi bi-envelope me-2 text-primary"></i>{{ cmeta.get('email', 'contact@freight-logistics.vn') }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends "public_base.html" %}
+
+{% block title %}Đã Tiếp Nhận Yêu Cầu {{ receipt.request_code }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-9 gsap-reveal">
+            <div class="public-card p-4 p-lg-5">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <span class="overline text-primary d-block mb-1">XÁC NHẬN TIẾP NHẬN &amp; TOKEN TRA CỨU (PUB-03)</span>
+                        <h1 class="h3 fw-bold mb-0">Yêu Cầu Đã Được Tiếp Nhận</h1>
+                    </div>
+                    <span class="badge bg-success fs-6 px-3 py-2">{{ receipt.status_label }}</span>
+                </div>
+
+                <div class="alert alert-warning border small mb-4">
+                    <i class="bi bi-info-circle-fill me-2"></i>
+                    <strong>Phân biệt trạng thái quan trọng:</strong> {{ receipt.distinction_notice }}
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="bg-light border p-3 h-100">
+                            <div class="overline text-muted mb-1">Mã Yêu Cầu</div>
+                            <div class="fs-5 fw-bold text-primary">{{ receipt.request_code }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light border p-3 h-100">
+                            <div class="overline text-muted mb-1">Loại Dịch Vụ</div>
+                            <div class="fw-bold text-dark">{{ receipt.service_label }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light border p-3 h-100">
+                            <div class="overline text-muted mb-1">Thời Điểm Tiếp Nhận</div>
+                            <div class="small fw-semibold text-dark">{{ receipt.submitted_at_display }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LOOKUP TOKEN BOX (NFR-03) -->
+                <div class="border border-primary bg-light p-4 mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="overline text-primary mb-0">
+                            <i class="bi bi-shield-lock-fill me-1"></i> TOKEN TRA CỨU BẢO MẬT (NFR-03)
+                        </span>
+                        <span class="badge bg-dark">CHỈ HIỂN THỊ MỘT LẦN</span>
+                    </div>
+
+                    {% if receipt.lookup_token %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 my-2">
+                        <code id="lookupTokenValue" class="bg-white border px-3 py-2 fw-bold text-dark flex-grow-1 text-break" style="font-size: 0.95rem;">{{ receipt.lookup_token }}</code>
+                        <button type="button" class="btn btn-primary btn-sm px-3 py-2" id="copyTokenBtn">
+                            <i class="bi bi-clipboard me-1"></i> Sao Chép Token
+                        </button>
+                    </div>
+                    <div id="copyTokenFeedback" class="small text-success fw-semibold d-none mb-2">
+                        <i class="bi bi-check-circle-fill me-1"></i> Đã sao chép token tra cứu vào bộ nhớ tạm.
+                    </div>
+                    <p class="small text-muted mb-0">
+                        <i class="bi bi-exclamation-diamond text-warning me-1"></i>
+                        <strong>Cần giữ riêng token này:</strong> {{ receipt.lookup_token_notice }} Không chia sẻ cho người không liên quan; token không bao giờ gắn vào URL.
+                    </p>
+                    {% else %}
+                    <p class="small text-muted mb-0">
+                        <i class="bi bi-lock-fill me-1"></i>
+                        {{ receipt.lookup_token_notice }}
+                    </p>
+                    {% endif %}
+                </div>
+
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3">Tóm Tắt Thông Tin Đã Gửi</h2>
+                <div class="row g-3 small mb-4">
+                    <div class="col-md-6">
+                        <div class="text-muted">Khách hàng / Tổ chức</div>
+                        <div class="fw-semibold">{{ receipt.customer_name }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted">Người liên hệ</div>
+                        <div class="fw-semibold">{{ receipt.contact_name }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted">Số điện thoại</div>
+                        <div class="fw-semibold">{{ receipt.phone_normalized }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted">Email</div>
+                        <div class="fw-semibold">{{ receipt.email or "Không cung cấp" }}</div>
+                    </div>
+                    {% if receipt.notes %}
+                    <div class="col-12">
+                        <div class="text-muted">Ghi chú</div>
+                        <div class="fw-semibold">{{ receipt.notes }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <h2 class="h6 fw-bold border-bottom pb-2 mb-3">Chi Tiết Nhu Cầu Dịch Vụ</h2>
+                <div class="row g-2 small mb-4">
+                    {% for key, val in receipt.service_details.items() %}
+                    {% if val is not none and val != "" %}
+                    <div class="col-md-6">
+                        <span class="text-muted">{{ key }}:</span>
+                        <span class="fw-semibold">{{ val }}</span>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+
+                {% if receipt.lot_lines %}
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mô tả dòng hàng</th>
+                                <th>Đơn vị đếm</th>
+                                <th class="text-end">Số lượng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for line in receipt.lot_lines %}
+                            <tr>
+                                <td>{{ line.item_description or "—" }}</td>
+                                <td class="fw-semibold">{{ line.counting_unit }}</td>
+                                <td class="text-end fw-bold">{{ line.quantity }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                {% set cmeta = contact_info.metadata if contact_info and contact_info.metadata else {} %}
+                <div class="bg-light border p-3 mb-4 small">
+                    <div class="fw-bold mb-1">Thông Tin Liên Hệ &amp; Hỗ Trợ Cấp Lại Token (Khi Làm Mất)</div>
+                    <div>
+                        Liên hệ bộ phận Kinh doanh qua hotline
+                        <a href="tel:{{ cmeta.get('hotline', '19001088') }}" class="fw-bold">{{ cmeta.get('hotline_display', '1900 1088') }}</a>
+                        hoặc email
+                        <a href="mailto:{{ cmeta.get('email', 'contact@freight-logistics.vn') }}" class="fw-bold">{{ cmeta.get('email', 'contact@freight-logistics.vn') }}</a>.
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/lookup" class="btn btn-primary">
+                        <i class="bi bi-search me-1"></i> Tra Cứu Tiến Độ
+                    </a>
+                    <a href="/requests/new" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-circle me-1"></i> Gửi Yêu Cầu Mới Khác
+                    </a>
+                    <a href="/" class="btn btn-outline-dark">
+                        <i class="bi bi-house-door me-1"></i> Về Trang Chủ
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const copyBtn = document.getElementById("copyTokenBtn");
+    const tokenEl = document.getElementById("lookupTokenValue");
+    const feedbackEl = document.getElementById("copyTokenFeedback");
+    if (copyBtn && tokenEl) {
+        copyBtn.addEventListener("click", async function () {
+            const text = tokenEl.textContent.trim();
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement("textarea");
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(ta);
+                }
+                if (feedbackEl) feedbackEl.classList.remove("d-none");
+            } catch (e) {
+                if (feedbackEl) {
+                    feedbackEl.textContent = "Không thể tự sao chép, vui lòng bôi đen token và sao chép thủ công.";
+                    feedbackEl.classList.remove("d-none");
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

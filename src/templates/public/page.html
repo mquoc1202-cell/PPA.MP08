@@ -1,0 +1,27 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="public-card p-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-2">THÔNG TIN CÔNG KHAI</span>
+        <h1 class="h2 fw-bold mb-3">{{ page.title }}</h1>
+        {% if page.summary %}
+        <p class="lead text-muted mb-4" style="font-weight: 300;">{{ page.summary }}</p>
+        {% endif %}
+        <div class="mb-4">
+            {{ page.body_html | safe }}
+        </div>
+        {% if page.reference_price_note %}
+        <div class="public-price-note small mb-4">
+            <strong>{{ page.reference_price_note }}</strong> — {{ page.price_disclaimer }}
+        </div>
+        {% endif %}
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/services" class="btn btn-sm btn-outline-dark">Xem Các Dịch Vụ</a>
+            <a href="/contact" class="btn btn-sm btn-primary">Liên Hệ Tư Vấn</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

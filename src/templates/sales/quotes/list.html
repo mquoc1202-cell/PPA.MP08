@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Quản Lý Báo Giá Dịch Vụ (SAL-04) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">SAL-04 • LẬP &amp; KIỂM TRA BÁO GIÁ (POL-SAL-001 / BR-03 / BR-04)</span>
+            <h1 class="h3 fw-bold mb-0">Danh Sách Báo Giá Dịch Vụ</h1>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <a href="/sales/quotes/create" class="btn btn-primary">
+            <i class="bi bi-file-earmark-plus-fill me-1"></i> Lập Báo Giá Nháp Mới
+        </a>
+        {% else %}
+        <span class="badge bg-info text-dark">Chế Độ Chỉ Đọc ({{ current_user.role }})</span>
+        {% endif %}
+    </div>
+
+    <div class="card border shadow-sm mb-4">
+        <div class="card-body p-3 p-md-4">
+            <form method="get" action="/sales/quotes" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="filter_service_type">Loại dịch vụ</label>
+                    <select class="form-select form-select-sm" id="filter_service_type" name="service_type">
+                        <option value="">-- Tất cả --</option>
+                        <option value="FREIGHT" {% if filter_service_type == 'FREIGHT' %}selected{% endif %}>FREIGHT</option>
+                        <option value="RENTAL" {% if filter_service_type == 'RENTAL' %}selected{% endif %}>RENTAL</option>
+                        <option value="WAREHOUSE" {% if filter_service_type == 'WAREHOUSE' %}selected{% endif %}>WAREHOUSE</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="filter_status">Trạng thái hiệu lực</label>
+                    <select class="form-select form-select-sm" id="filter_status" name="status">
+                        <option value="">-- Tất cả --</option>
+                        <option value="DRAFT" {% if filter_status == 'DRAFT' %}selected{% endif %}>DRAFT (Nháp)</option>
+                        <option value="SENT" {% if filter_status == 'SENT' %}selected{% endif %}>SENT (Còn hiệu lực)</option>
+                        <option value="EXPIRED" {% if filter_status == 'EXPIRED' %}selected{% endif %}>EXPIRED (Quá hạn)</option>
+                        <option value="SUPERSEDED" {% if filter_status == 'SUPERSEDED' %}selected{% endif %}>SUPERSEDED</option>
+                        <option value="ACCEPTED" {% if filter_status == 'ACCEPTED' %}selected{% endif %}>ACCEPTED</option>
+                        <option value="REJECTED" {% if filter_status == 'REJECTED' %}selected{% endif %}>REJECTED</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="filter_request_code">Mã yêu cầu</label>
+                    <input type="text" class="form-control form-control-sm" id="filter_request_code" name="request_code" value="{{ filter_request_code or '' }}" placeholder="REQ-...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="filter_search">Tìm theo mã báo giá, yêu cầu, khách hàng</label>
+                    <input type="text" class="form-control form-control-sm" id="filter_search" name="search" value="{{ filter_search or '' }}" placeholder="QUO-, REQ-, CUS-, Tên khách hàng...">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                        <i class="bi bi-funnel me-1"></i> Lọc
+                    </button>
+                    <a href="/sales/quotes" class="btn btn-outline-secondary btn-sm">Xóa</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Báo Giá</th>
+                        <th>Phiên Bản</th>
+                        <th>Yêu Cầu Nguồn</th>
+                        <th>Khách Hàng (SAL-01)</th>
+                        <th>Dịch Vụ</th>
+                        <th class="text-end">Tổng Tiền (VND)</th>
+                        <th>Hạn Hiệu Lực</th>
+                        <th>Trạng Thái</th>
+                        <th class="text-end pe-3">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-bold text-primary">{{ item.quote_code }}</td>
+                        <td><span class="badge bg-light text-dark border">v{{ item.version_number }}</span></td>
+                        <td class="small">
+                            <a href="/sales/requests/{{ item.request_code }}" class="text-decoration-none fw-semibold">{{ item.request_code }}</a>
+                        </td>
+                        <td class="small">
+                            <span class="badge bg-success">{{ item.customer_code }}</span>
+                            <div>{{ item.customer_name }}</div>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ item.service_type }}</span></td>
+                        <td class="text-end fw-bold">{{ "{:,}".format(item.total_amount_vnd).replace(",", ".") }} ₫</td>
+                        <td class="small">{{ item.valid_until_display }}</td>
+                        <td>
+                            {% if item.effective_status == 'DRAFT' %}
+                            <span class="badge bg-warning text-dark">DRAFT</span>
+                            {% elif item.effective_status == 'SENT' %}
+                            <span class="badge bg-primary">SENT</span>
+                            {% elif item.effective_status == 'EXPIRED' %}
+                            <span class="badge bg-danger">EXPIRED</span>
+                            {% elif item.effective_status == 'ACCEPTED' %}
+                            <span class="badge bg-success">ACCEPTED</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ item.effective_status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a href="/sales/quotes/{{ item.quote_code }}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye me-1"></i> Xem / In
+                            </a>
+                            <a href="/sales/quotes/{{ item.quote_code }}/pdf" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có dữ liệu báo giá nào hoặc không khớp bộ lọc.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_pages > 1 %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center small">
+            <span class="text-muted">Tổng cộng {{ total_items }} báo giá • Trang {{ page }}/{{ total_pages }}</span>
+            <nav aria-label="Phân trang báo giá">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page > 1 %}
+                    <li class="page-item">
+                        <a class="page-link" href="/sales/quotes?page={{ page - 1 }}&request_code={{ filter_request_code }}&service_type={{ filter_service_type }}&status={{ filter_status }}&search={{ filter_search }}">Trước</a>
+                    </li>
+                    {% endif %}
+                    {% if page < total_pages %}
+                    <li class="page-item">
+                        <a class="page-link" href="/sales/quotes?page={{ page + 1 }}&request_code={{ filter_request_code }}&service_type={{ filter_service_type }}&status={{ filter_status }}&search={{ filter_search }}">Sau</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

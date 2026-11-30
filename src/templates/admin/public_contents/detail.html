@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Chỉnh Sửa: {{ detail.title }} - CMS Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">PUB-05 • CHI TIẾT &amp; LỊCH SỬ CẬP NHẬT (BR-17)</span>
+            <h1 class="h3 fw-bold mb-0">{{ detail.title }}</h1>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/admin/public-contents/{{ detail.id }}/preview" target="_blank" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-eye me-1"></i> Xem Trước (Preview)
+            </a>
+            <a href="/admin/public-contents" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Danh Sách CMS
+            </a>
+        </div>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success border mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+    </div>
+    {% endif %}
+
+    {% if error_message %}
+    <div class="alert alert-danger border mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border shadow-sm mb-4">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center fw-bold">
+                    <span>Chỉnh Sửa Nội Dung (#{{ detail.id }})</span>
+                    {% if detail.status == 'PUBLISHED' %}
+                    <span class="badge bg-success">PUBLISHED</span>
+                    {% elif detail.status == 'DRAFT' %}
+                    <span class="badge bg-warning text-dark">DRAFT</span>
+                    {% else %}
+                    <span class="badge bg-secondary">HIDDEN</span>
+                    {% endif %}
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" action="/admin/public-contents/{{ detail.id }}/edit">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="slug">Slug <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="slug" name="slug" value="{{ form_data.get('slug', detail.slug) }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold" for="page_type">Loại trang <span class="text-danger">*</span></label>
+                                <select class="form-select" id="page_type" name="page_type" required>
+                                    {% for pt in page_types %}
+                                    <option value="{{ pt }}" {% if form_data.get('page_type', detail.page_type) == pt %}selected{% endif %}>{{ pt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold" for="service_code">Mã dịch vụ</label>
+                                <select class="form-select" id="service_code" name="service_code">
+                                    <option value="">(Không có)</option>
+                                    {% for sc in service_codes %}
+                                    <option value="{{ sc }}" {% if form_data.get('service_code', detail.service_code or '') == sc %}selected{% endif %}>{{ sc }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold" for="status">Trạng thái <span class="text-danger">*</span></label>
+                                <select class="form-select" id="status" name="status" required>
+                                    {% for st in statuses %}
+                                    <option value="{{ st }}" {% if form_data.get('status', detail.status) == st %}selected{% endif %}>{{ st }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-10">
+                                <label class="form-label fw-semibold" for="title">Tiêu đề <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="title" name="title" value="{{ form_data.get('title', detail.title) }}" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label fw-semibold" for="sort_order">Thứ tự</label>
+                                <input type="number" class="form-control" id="sort_order" name="sort_order" value="{{ form_data.get('sort_order', detail.sort_order) }}">
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="summary">Tóm tắt</label>
+                                <input type="text" class="form-control" id="summary" name="summary" value="{{ form_data.get('summary', detail.summary or '') }}">
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="body_html">Nội dung chi tiết (NFR-12) <span class="text-danger">*</span></label>
+                                <textarea class="form-control" id="body_html" name="body_html" rows="6" required>{{ form_data.get('body_html', detail.body_html) }}</textarea>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="reference_price_note">Ghi chú giá tham khảo</label>
+                                <input type="text" class="form-control" id="reference_price_note" name="reference_price_note" value="{{ form_data.get('reference_price_note', detail.reference_price_note or '') }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold" for="change_summary">Mô tả thay đổi (Audit BR-17)</label>
+                                <input type="text" class="form-control" id="change_summary" name="change_summary" placeholder="VD: Cập nhật nội dung chuẩn GUIDE-PUB-001" value="{{ form_data.get('change_summary', '') }}">
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="metadata_json">Metadata JSON (FAQ / Thông số tham khảo)</label>
+                                <textarea class="form-control" id="metadata_json" name="metadata_json" rows="3">{{ form_data.get('metadata_json', detail.metadata_json or '') }}</textarea>
+                            </div>
+
+                            {% if form_data.get('page_type', detail.page_type) == 'CONTACT' %}
+                            <div class="col-12 border-top pt-3">
+                                <div class="fw-bold small mb-2">Thông Tin Liên Hệ Chính (Bắt buộc còn ít nhất hotline hoặc email)</div>
+                                {% set meta = detail.metadata or {} %}
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <label class="form-label small">Hotline</label>
+                                        <input type="text" class="form-control form-control-sm" name="contact_hotline" value="{{ form_data.get('contact_hotline', meta.get('hotline_display') or meta.get('hotline') or '') }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small">Email</label>
+                                        <input type="text" class="form-control form-control-sm" name="contact_email" value="{{ form_data.get('contact_email', meta.get('email') or '') }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small">Địa chỉ</label>
+                                        <input type="text" class="form-control form-control-sm" name="contact_address" value="{{ form_data.get('contact_address', meta.get('address') or '') }}">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small">Giờ làm việc</label>
+                                        <input type="text" class="form-control form-control-sm" name="contact_working_hours" value="{{ form_data.get('contact_working_hours', meta.get('working_hours') or '') }}">
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-1"></i> Lưu Thay Đổi
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border shadow-sm mb-4">
+                <div class="card-header bg-light fw-bold">Chuyển Trạng Thái Nhanh</div>
+                <div class="card-body p-3">
+                    <form method="post" action="/admin/public-contents/{{ detail.id }}/status" class="d-grid gap-2">
+                        <input type="text" class="form-control form-control-sm" name="reason" placeholder="Ghi chú lý do chuyển trạng thái (tùy chọn)">
+                        <button type="submit" name="status" value="PUBLISHED" class="btn btn-success btn-sm">
+                            <i class="bi bi-globe me-1"></i> Xuất Bản (PUBLISHED)
+                        </button>
+                        <button type="submit" name="status" value="DRAFT" class="btn btn-warning text-dark btn-sm">
+                            <i class="bi bi-file-earmark-text me-1"></i> Chuyển Nháp (DRAFT)
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#confirmHideModal">
+                            <i class="bi bi-eye-slash me-1"></i> Ẩn Khỏi Website (HIDDEN)
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border shadow-sm">
+                <div class="card-header bg-light fw-bold">Lịch Sử Cập Nhật (BR-17)</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Hành động</th>
+                                <th>Người thực hiện &amp; Thời gian</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.audit_logs %}
+                            {% for log in detail.audit_logs %}
+                            <tr>
+                                <td>
+                                    <span class="badge bg-light text-dark border">{{ log.action }}</span>
+                                    <div class="text-muted mt-1">{{ log.previous_status or "—" }} → {{ log.new_status }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold">{{ log.actor_username }}</div>
+                                    <div class="text-muted">{{ log.created_at_display }}</div>
+                                    {% if log.change_summary %}
+                                    <div>{{ log.change_summary }}</div>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="2" class="text-center py-3 text-muted">
+                                    <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có bản ghi cập nhật nội bộ.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Modal for HIDDEN action -->
+<div class="modal fade" id="confirmHideModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">Xác Nhận Ẩn Nội Dung</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body small">
+                Chuyển trạng thái sang <strong>HIDDEN</strong> sẽ ngừng hiển thị trang này trên website công khai (các yêu cầu dịch vụ đã phát sinh trước đó vẫn được bảo toàn theo BR-16). Bạn có chắc muốn ẩn không?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <form method="post" action="/admin/public-contents/{{ detail.id }}/status">
+                    <input type="hidden" name="status" value="HIDDEN">
+                    <input type="hidden" name="reason" value="Quản trị viên xác nhận ẩn nội dung qua CMS">
+                    <button type="submit" class="btn btn-danger btn-sm">Xác Nhận Ẩn</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Xuất Danh Sách Báo Cáo CSV (ADM-06) - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="overline text-primary mb-1">ADM-06 • XUẤT BÁO CÁO ĐỐI CHIẾU • UTF-8 BOM • CHỐNG CSV INJECTION</div>
+        <h1 class="h4 fw-bold mb-0">XUẤT DANH SÁCH BÁO CÁO (CSV)</h1>
+    </div>
+</div>
+
+{% if error_message %}
+<div class="alert alert-danger border mb-3">
+    <i class="bi bi-x-circle-fill me-2"></i>{{ error_message }}
+</div>
+{% endif %}
+
+<div class="card border shadow-sm mb-4">
+    <div class="card-header bg-white border-bottom p-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-sliders me-2 text-primary"></i>CHỌN LOẠI BÁO CÁO &amp; BỘ LỌC</h2>
+    </div>
+    <div class="card-body p-4">
+        <form method="get" action="/reports/export/download" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Loại báo cáo <span class="text-danger">*</span></label>
+                <select name="report_type" class="form-select" required>
+                    {% for rt in allowed_types %}
+                    <option value="{{ rt }}">
+                        {% if rt == 'ORDERS' %}ORDERS — Danh sách đơn dịch vụ
+                        {% elif rt == 'VEHICLE_SCHEDULE' %}VEHICLE_SCHEDULE — Lịch trình xe
+                        {% elif rt == 'INVENTORY' %}INVENTORY — Tồn kho trung chuyển
+                        {% elif rt == 'RECEIVABLES' %}RECEIVABLES — Công nợ phải thu
+                        {% else %}{{ rt }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                <div class="form-text text-muted">Chỉ hiển thị các báo cáo thuộc phạm vi quyền của vai trò bạn.</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Trạng thái</label>
+                <input type="text" name="status" class="form-control" placeholder="Ví dụ: CONFIRMED, IN_STORAGE...">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Từ khóa tìm kiếm</label>
+                <input type="text" name="search" class="form-control" placeholder="Mã đơn, biển số, mã lô, khách hàng...">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Từ ngày</label>
+                <input type="date" name="from_date" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Đến ngày</label>
+                <input type="date" name="to_date" class="form-control">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Phạm vi xuất</label>
+                <select name="export_scope" class="form-select">
+                    <option value="ALL" selected>ALL — Toàn bộ kết quả khớp bộ lọc</option>
+                    <option value="PAGE">PAGE — Chỉ trang hiện tại</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-file-earmark-arrow-down me-1"></i> Tải Tệp CSV
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border shadow-sm">
+    <div class="card-header bg-white border-bottom p-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>LỊCH SỬ XUẤT BÁO CÁO GẦN ĐÂY (BR-17)</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Thời gian (UTC)</th>
+                    <th>Loại báo cáo</th>
+                    <th>Phạm vi</th>
+                    <th>Số dòng</th>
+                    <th>Người xuất</th>
+                    <th class="pe-3">Điều kiện lọc</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_exports %}
+                    {% for ex in recent_exports %}
+                    <tr>
+                        <td class="ps-3 small text-muted">{{ ex.exported_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td><span class="badge bg-primary">{{ ex.report_type }}</span></td>
+                        <td><span class="badge bg-secondary">{{ ex.export_scope }}</span></td>
+                        <td class="fw-bold">{{ ex.row_count }}</td>
+                        <td class="fw-semibold">{{ ex.actor_username }}</td>
+                        <td class="pe-3 small"><code>{{ ex.filter_summary or '-' }}</code></td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2"></i> Chưa có lượt xuất báo cáo nào.
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

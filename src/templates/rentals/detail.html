@@ -1,0 +1,1095 @@
+{% extends "base.html" %}
+
+{% block title %}Hồ Sơ Thuê Xe {{ detail.rental_code }} (RNT-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">RNT-01 • TRA CỨU &amp; GIỮ XE THUÊ KHÔNG KÈM TÀI XẾ (BR-07 / BR-08 / BR-09 / NFR-05)</span>
+            <h1 class="h3 fw-bold mb-0">{{ detail.rental_code }}</h1>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if detail.order_code %}
+            <span class="badge {% if detail.order_status == 'CANCELLED' %}bg-secondary{% elif detail.order_status == 'IN_PROGRESS' %}bg-primary{% else %}bg-success{% endif %}">
+                Đơn {{ detail.order_code }}: {{ detail.order_status }}
+            </span>
+            {% endif %}
+            <span class="badge {% if detail.status == 'RESERVED' %}bg-warning text-dark{% elif detail.status == 'CANCELLED' %}bg-secondary{% elif detail.status == 'COMPLETED' %}bg-success{% else %}bg-info text-dark{% endif %}">
+                Hồ sơ thuê: {{ detail.status }}
+            </span>
+            <a href="/schedule?resource_type=truck{% if detail.assigned_truck_id %}&resource_id={{ detail.assigned_truck_id }}{% endif %}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-calendar3 me-1"></i> Lịch Xe Dùng Chung
+            </a>
+            <a href="/rentals" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Danh Sách Thuê Xe
+            </a>
+        </div>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success border mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>{{ success_message }}
+    </div>
+    {% endif %}
+
+    {% if warning_message is defined and warning_message %}
+    <div class="alert alert-warning border border-warning mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ warning_message }}
+    </div>
+    {% endif %}
+
+    {% if detail.is_overdue %}
+    <div class="alert alert-danger border mb-4" id="rnt04-overdue-banner" role="alert">
+        <div class="fw-bold"><i class="bi bi-alarm-fill me-2"></i>CẢNH BÁO QUÁ HẠN CHƯA TRẢ XE (BR-09) — Vượt {{ detail.overdue_duration_display or (detail.overdue_minutes ~ ' phút') }}</div>
+        <div class="small mt-1">Xe <strong>{{ detail.assigned_truck_plate }}</strong> vẫn đang ở trạng thái <code>HANDED_OVER</code>, hệ thống chặn tuyệt đối việc giao cho công việc tiếp theo cho tới khi ghi nhận trả xe hợp lệ (<code>RNT-04</code>).</div>
+        {% if detail.overdue_future_conflicts %}
+        <div class="small mt-2">
+            <strong>Lịch tương lai bị ảnh hưởng cần điều phối xử lý (BR-09):</strong>
+            <ul class="mb-0 mt-1">
+                {% for oc in detail.overdue_future_conflicts %}
+                <li><code>{{ oc.reference_code }}</code> ({{ oc.service_type }} • {{ oc.start_time }} → {{ oc.end_time }} • {{ oc.status }})</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if error_message %}
+    <div class="alert alert-danger border mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    {% if conflicting_bookings %}
+    <div class="card border border-danger shadow-sm mb-4">
+        <div class="card-header bg-danger text-white fw-bold">
+            <i class="bi bi-calendar-x me-1"></i> Chi Tiết Lịch Trùng Hoặc Xe Chưa Giải Phóng (HTTP 409 — BR-07 / BR-09)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã Tham Chiếu</th>
+                        <th>Loại Dịch Vụ</th>
+                        <th>Bắt Đầu</th>
+                        <th>Kết Thúc</th>
+                        <th>Trạng Thái Booking</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cb in conflicting_bookings %}
+                    <tr>
+                        <td class="fw-bold text-danger">{{ cb.reference_code }}</td>
+                        <td class="small">{{ cb.service_type }}</td>
+                        <td class="small">{{ cb.start_time }}</td>
+                        <td class="small">{{ cb.end_time }}</td>
+                        <td class="small"><span class="badge bg-warning text-dark">{{ cb.status }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border shadow-sm h-100">
+                <div class="card-header bg-light fw-bold">
+                    <i class="bi bi-file-earmark-text me-1"></i> Thông Tin Yêu Cầu Thuê Xe &amp; Đơn Nguồn (SAL-06)
+                </div>
+                <div class="card-body p-3 small">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5 text-muted">Mã hồ sơ thuê</dt>
+                        <dd class="col-sm-7 fw-bold text-primary">{{ detail.rental_code }}</dd>
+                        <dt class="col-sm-5 text-muted">Đơn dịch vụ liên kết</dt>
+                        <dd class="col-sm-7">{{ detail.order_code or '-' }} ({{ detail.order_status or '-' }})</dd>
+                        <dt class="col-sm-5 text-muted">Khách hàng</dt>
+                        <dd class="col-sm-7"><strong>{{ detail.customer_name }}</strong> {% if detail.customer_code %}({{ detail.customer_code }}){% endif %}</dd>
+                        <dt class="col-sm-5 text-muted">Loại xe mong muốn</dt>
+                        <dd class="col-sm-7">{{ detail.desired_vehicle_type }}</dd>
+                        <dt class="col-sm-5 text-muted">Kỳ thuê dự kiến ban đầu</dt>
+                        <dd class="col-sm-7">{{ detail.expected_start_display }} → {{ detail.expected_end_display }}</dd>
+                        <dt class="col-sm-5 text-muted">Mục đích thuê</dt>
+                        <dd class="col-sm-7">{{ detail.rental_purpose }}</dd>
+                        <dt class="col-sm-5 text-muted">Người nhận dự kiến</dt>
+                        <dd class="col-sm-7">{{ detail.recipient_name }} • {{ detail.recipient_phone }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border shadow-sm h-100">
+                <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-truck me-1"></i> Trạng Thái Giữ Xe &amp; Nguồn Lực Gắn Kèm</span>
+                    <span class="small text-muted">Phiên bản v{{ detail.version }}</span>
+                </div>
+                <div class="card-body p-3 small">
+                    <dl class="row mb-3">
+                        <dt class="col-sm-5 text-muted">Trạng thái chi tiết</dt>
+                        <dd class="col-sm-7"><span class="badge {% if detail.status == 'RESERVED' %}bg-warning text-dark{% elif detail.status == 'CANCELLED' %}bg-secondary{% else %}bg-info text-dark{% endif %}">{{ detail.status }}</span></dd>
+                        <dt class="col-sm-5 text-muted">Xe đã giữ (1 xe / 1 đơn)</dt>
+                        <dd class="col-sm-7">
+                            {% if detail.assigned_truck_plate %}
+                            <strong class="text-primary">{{ detail.assigned_truck_plate }}</strong> ({{ detail.assigned_truck_type }} • {{ "{:,}".format(detail.assigned_truck_capacity_kg).replace(",", ".") }} kg)
+                            {% else %}
+                            <span class="text-muted">Chưa giữ xe nào</span>
+                            {% endif %}
+                        </dd>
+                        <dt class="col-sm-5 text-muted">Tài xế</dt>
+                        <dd class="col-sm-7 text-muted">Không kèm tài xế (Thuê xe tự lái theo POL-RNT-001)</dd>
+                        <dt class="col-sm-5 text-muted">Khung thời gian đã giữ</dt>
+                        <dd class="col-sm-7">
+                            {% if detail.reserved_start_display %}
+                            <strong>{{ detail.reserved_start_display }} → {{ detail.reserved_end_display }}</strong>
+                            {% else %}
+                            <span class="text-muted">Chưa xác nhận giữ lịch</span>
+                            {% endif %}
+                        </dd>
+                        <dt class="col-sm-5 text-muted">Điều phối giữ xe</dt>
+                        <dd class="col-sm-7">
+                            {% if detail.reserved_by_username %}
+                            {{ detail.reserved_by_username }} • {{ detail.reserved_at_display }}
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </dd>
+                    </dl>
+                    {% if detail.reserve_block_reason and not detail.can_handover and not detail.actual_handover_at_display %}
+                    <div class="alert alert-warning border mb-0 py-2 px-3">
+                        <i class="bi bi-lock me-1"></i> {{ detail.reserve_block_reason }}
+                    </div>
+                    {% elif detail.handover_block_reason and not detail.can_handover and not detail.actual_handover_at_display %}
+                    <div class="alert alert-warning border mb-0 py-2 px-3">
+                        <i class="bi bi-lock me-1"></i> {{ detail.handover_block_reason }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if current_user.role == 'DSP' and detail.can_reserve %}
+    {% set rfd = reserve_form_data if reserve_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-search me-1"></i> Tra Cứu Xe Khả Dụng &amp; Giữ Xe (DSP Only — BR-07 / BR-08 / BR-09)
+        </div>
+        <div class="card-body p-3 p-md-4">
+            <form method="get" action="/rentals/{{ detail.rental_code }}" class="row g-3 mb-4 pb-3 border-bottom align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_truck_type">Loại xe mong muốn</label>
+                    <input type="text" class="form-control form-control-sm" id="filter_truck_type" name="truck_type" maxlength="50" value="{{ filter_truck_type }}" placeholder="Ví dụ: 3.5T, Xe tải thùng...">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="filter_min_capacity_kg">Tải trọng tối thiểu (kg)</label>
+                    <input type="number" min="1" class="form-control form-control-sm" id="filter_min_capacity_kg" name="min_capacity_kg" value="{{ filter_min_capacity_kg }}" placeholder="3000">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_start_time">Bắt đầu giữ lịch <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="filter_start_time" name="start_time" value="{{ filter_start_time }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="filter_end_time">Kết thúc giữ lịch <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="filter_end_time" name="end_time" value="{{ filter_end_time }}" required>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="bi bi-funnel"></i> Lọc
+                    </button>
+                </div>
+            </form>
+
+            <form method="post" action="/rentals/{{ detail.rental_code }}/reserve" class="row g-3">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <input type="hidden" name="start_time" value="{{ rfd.get('start_time', filter_start_time) }}">
+                <input type="hidden" name="end_time" value="{{ rfd.get('end_time', filter_end_time) }}">
+
+                <div class="col-12">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 6%;" class="text-center">Chọn</th>
+                                    <th>Biển Số Xe</th>
+                                    <th>Loại Xe</th>
+                                    <th class="text-end">Tải Trọng (kg)</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Mô Tả</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if available_trucks %}
+                                {% for t in available_trucks %}
+                                <tr>
+                                    <td class="text-center">
+                                        <input type="radio" class="form-check-input" name="truck_id" value="{{ t.id }}" {% if rfd.get('truck_id')|string == t.id|string or (not rfd.get('truck_id') and loop.first) %}checked{% endif %} required>
+                                    </td>
+                                    <td class="fw-bold text-primary">{{ t.plate_number }}</td>
+                                    <td class="small">{{ t.truck_type }}</td>
+                                    <td class="text-end fw-semibold">{{ "{:,}".format(t.capacity_kg).replace(",", ".") }}</td>
+                                    <td class="small"><span class="badge bg-success">{{ t.status }}</span></td>
+                                    <td class="small text-muted">{{ t.description or '-' }}</td>
+                                </tr>
+                                {% endfor %}
+                                {% else %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted small">
+                                        <i class="bi bi-inbox fs-3 d-block mb-1"></i> Không có xe ACTIVE nào trống lịch trong khung thời gian đã chọn. Vui lòng đổi tiêu chí lọc hoặc kiểm tra lịch xe dùng chung.
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% if available_trucks %}
+                <div class="col-md-9">
+                    <label class="form-label small fw-semibold" for="reserve_notes">Ghi chú điều phối giữ xe (tùy chọn)</label>
+                    <input type="text" class="form-control form-control-sm" id="reserve_notes" name="notes" maxlength="500" value="{{ rfd.get('notes', '') }}" placeholder="Ví dụ: Đã kiểm tra lịch bảo dưỡng và xác nhận giữ xe cho khách">
+                    <div class="form-text text-muted">Giữ xe sẽ tạo 1 booking loại RENTAL trên nguồn lịch dùng chung (BR-07) và chuyển hồ sơ sang RESERVED (mỗi đơn thuê chỉ gắn 1 xe).</div>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Xác Nhận Giữ Xe (RNT-01)
+                    </button>
+                </div>
+                {% elif rfd.get('notes') %}
+                <div class="col-12">
+                    <label class="form-label small fw-semibold" for="reserve_notes_preserved">Ghi chú điều phối giữ xe đã nhập</label>
+                    <input type="text" class="form-control form-control-sm" id="reserve_notes_preserved" name="notes" maxlength="500" value="{{ rfd.get('notes', '') }}">
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+    {% elif current_user.role == 'DSP' and detail.can_modify_reservation %}
+    {% set mfd = modify_form_data if modify_form_data is defined else {} %}
+    {% set lfd = release_form_data if release_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4" id="rnt02-modify-section">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-arrow-repeat me-1 text-primary"></i> Đổi Xe / Đổi Khung Giờ Giữ Trước Bàn Giao (RNT-02 / BR-07 / BR-08 / BR-09)
+        </div>
+        <div class="card-body p-3 p-md-4">
+            <form method="get" action="/rentals/{{ detail.rental_code }}" class="row g-3 mb-4 pb-3 border-bottom align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="mod_filter_truck_type">Lọc loại xe thay thế</label>
+                    <input type="text" class="form-control form-control-sm" id="mod_filter_truck_type" name="truck_type" maxlength="50" value="{{ filter_truck_type }}" placeholder="3.5T, Xe 5T...">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="mod_filter_min_capacity">Tải trọng tối thiểu (kg)</label>
+                    <input type="number" min="1" class="form-control form-control-sm" id="mod_filter_min_capacity" name="min_capacity_kg" value="{{ filter_min_capacity_kg }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="mod_filter_start_time">Bắt đầu mới <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="mod_filter_start_time" name="start_time" value="{{ filter_start_time }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="mod_filter_end_time">Kết thúc mới <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="mod_filter_end_time" name="end_time" value="{{ filter_end_time }}" required>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+                        <i class="bi bi-funnel"></i> Lọc
+                    </button>
+                </div>
+            </form>
+
+            <form method="post" action="/rentals/{{ detail.rental_code }}/modify-reservation" class="row g-3 mb-4 pb-4 border-bottom">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="mod_start_time">Thời gian bắt đầu giữ mới <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="mod_start_time" name="start_time" value="{{ mfd.get('start_time', filter_start_time) }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="mod_end_time">Thời gian kết thúc giữ mới <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="mod_end_time" name="end_time" value="{{ mfd.get('end_time', filter_end_time) }}" required>
+                </div>
+                <div class="col-12">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 6%;" class="text-center">Chọn</th>
+                                    <th>Biển Số Xe</th>
+                                    <th>Loại Xe</th>
+                                    <th class="text-end">Tải Trọng (kg)</th>
+                                    <th>Trạng Thái</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if available_trucks %}
+                                {% for t in available_trucks %}
+                                <tr>
+                                    <td class="text-center">
+                                        <input type="radio" class="form-check-input" name="truck_id" value="{{ t.id }}" {% if mfd.get('truck_id')|string == t.id|string or (not mfd.get('truck_id') and detail.assigned_truck_id == t.id) %}checked{% endif %} required>
+                                    </td>
+                                    <td class="fw-bold text-primary">{{ t.plate_number }}{% if detail.assigned_truck_id == t.id %} <span class="badge bg-info text-dark">Xe hiện tại</span>{% endif %}</td>
+                                    <td class="small">{{ t.truck_type }}</td>
+                                    <td class="text-end fw-semibold">{{ "{:,}".format(t.capacity_kg).replace(",", ".") }}</td>
+                                    <td class="small"><span class="badge bg-success">{{ t.status }}</span></td>
+                                </tr>
+                                {% endfor %}
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-3 text-muted small">
+                                        <i class="bi bi-inbox fs-4 d-block mb-1"></i> Không có xe khả dụng trong khung giờ mới; giữ chỗ cũ vẫn được bảo toàn nguyên vẹn.
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="mod_reason">Lý do đổi xe / khung giờ <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="mod_reason" name="reason" minlength="5" maxlength="500" value="{{ mfd.get('reason', '') }}" required placeholder="Ví dụ: Điều chỉnh xe/lịch theo yêu cầu mới">
+                    <div class="form-text text-muted">Bắt buộc tối thiểu 5 ký tự. Giá trị chốt của đơn không thay đổi (nếu phát sinh phí phải lập SAL-08).</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="mod_comm_note">Ghi chú trao đổi với khách hàng <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="mod_comm_note" name="customer_communication_note" minlength="5" maxlength="1000" value="{{ mfd.get('customer_communication_note', '') }}" required placeholder="Ví dụ: Đã gọi anh/chị xác nhận giờ nhận xe mới">
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+                        <i class="bi bi-arrow-repeat me-1"></i> Cập Nhật Giữ Xe (RNT-02)
+                    </button>
+                </div>
+            </form>
+
+            <form method="post" action="/rentals/{{ detail.rental_code }}/release-reservation" id="releaseRentalForm" class="row g-3">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <div class="col-12">
+                    <h6 class="fw-bold small text-danger mb-0"><i class="bi bi-unlock me-1"></i>Bỏ Giữ Xe &amp; Đưa Hồ Sơ Về UNASSIGNED (Chưa Hủy Đơn)</h6>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="rel_reason">Lý do bỏ giữ xe <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="rel_reason" name="reason" minlength="5" maxlength="500" value="{{ lfd.get('reason', '') }}" required placeholder="Khách tạm hoãn ngày nhận xe chưa ấn định lịch mới">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="rel_comm_note">Ghi chú trao đổi với khách hàng <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="rel_comm_note" name="customer_communication_note" minlength="5" maxlength="1000" value="{{ lfd.get('customer_communication_note', '') }}" required placeholder="Đã thống nhất với khách hàng tạm giải phóng xe">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="button" class="btn btn-outline-danger btn-sm w-100 fw-semibold" data-bs-toggle="modal" data-bs-target="#confirmReleaseModal">
+                        <i class="bi bi-x-circle me-1"></i> Bỏ Giữ Xe
+                    </button>
+                </div>
+                <div class="modal fade" id="confirmReleaseModal" tabindex="-1" aria-labelledby="confirmReleaseModalLabel" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header bg-light">
+                                <h5 class="modal-title fw-bold text-danger" id="confirmReleaseModalLabel">Xác nhận bỏ giữ xe {{ detail.rental_code }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                            </div>
+                            <div class="modal-body small">
+                                <p>Thao tác này sẽ giải phóng xe <strong>{{ detail.assigned_truck_plate }}</strong> trên nguồn lịch dùng chung và đưa hồ sơ thuê về <code>UNASSIGNED</code>.</p>
+                                <p class="mb-0 text-muted">Lưu ý: Bỏ giữ xe <strong>không hủy đơn dịch vụ</strong> (đơn vẫn ở <code>CONFIRMED</code>). Nếu cần hủy đơn hoàn toàn phải thực hiện qua <code>SAL-09</code>.</p>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Quay lại</button>
+                                <button type="submit" class="btn btn-danger btn-sm fw-semibold">Xác Nhận Bỏ Giữ Xe</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% if detail.can_handover %}
+    {% set hfd = handover_form_data if handover_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4" id="rnt03-handover-section">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-clipboard2-check me-1 text-primary"></i> Lập Biên Bản Bàn Giao Xe (RNT-03 / TPL-RNT-001 / NFR-07)
+        </div>
+        <div class="card-body p-3 p-md-4">
+            <form method="post" action="/rentals/{{ detail.rental_code }}/handover" enctype="multipart/form-data" class="row g-3">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <input type="hidden" name="idempotency_key" value="{{ hfd.get('idempotency_key', '') }}">
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ho_actual_at">Thời điểm bàn giao thực tế <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="ho_actual_at" name="actual_handover_at" value="{{ hfd.get('actual_handover_at', detail.reserved_start_iso or '') }}" required>
+                    <div class="form-text text-muted">Phải nằm trong khung giữ chỗ ({{ detail.reserved_start_display }} → {{ detail.reserved_end_display }}) và không ở tương lai.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ho_receiver_name">Người đại diện nhận xe <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="ho_receiver_name" name="receiver_name" maxlength="200" value="{{ hfd.get('receiver_name', detail.recipient_name) }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="ho_receiver_phone">Điện thoại nhận xe</label>
+                    <input type="text" class="form-control form-control-sm" id="ho_receiver_phone" name="receiver_phone" maxlength="30" value="{{ hfd.get('receiver_phone', detail.recipient_phone) }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="ho_odometer_km">Số kilomet giao (ODO) <span class="text-danger">*</span></label>
+                    <input type="number" min="0" step="1" class="form-control form-control-sm" id="ho_odometer_km" name="odometer_km" value="{{ hfd.get('odometer_km', '') }}" required placeholder="Ví dụ: 12540">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ho_body_condition">Tình trạng thân xe <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ho_body_condition" name="body_condition" rows="2" maxlength="2000" required placeholder="Vỏ xe, kính, đèn, thùng xe...">{{ hfd.get('body_condition', '') }}</textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ho_fuel_level">Nhiên liệu mô tả <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ho_fuel_level" name="fuel_level" rows="2" maxlength="500" required placeholder="Ví dụ: Đầy bình (4/4)">{{ hfd.get('fuel_level', '') }}</textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ho_accessories">Danh sách phụ kiện <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ho_accessories" name="accessories" rows="2" maxlength="2000" required placeholder="Lốp dự phòng, bộ đồ nghề, giấy tờ xe...">{{ hfd.get('accessories', '') }}</textarea>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="ho_files">Ảnh hiện trạng / Bản quét biên bản bàn giao <span class="text-danger">*</span></label>
+                    <input type="file" class="form-control form-control-sm" id="ho_files" name="files" accept=".pdf,.jpg,.jpeg,.png" multiple required>
+                    <div class="form-text text-muted">Bắt buộc ít nhất 1 tệp định dạng PDF/JPG/PNG, tối đa 5 MB/tệp (NFR-07).</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check mt-md-4 pt-md-1">
+                        <input class="form-check-input" type="checkbox" value="1" id="ho_identity_req" name="identity_verification_required" {% if hfd.get('identity_verification_required') %}checked{% endif %}>
+                        <label class="form-check-label small" for="ho_identity_req">Hợp đồng &amp; quy trình xác minh có yêu cầu lưu bản sao giấy tờ định danh (tùy chọn)</label>
+                    </div>
+                    <div class="form-text text-muted">Mặc định hệ thống không thu giữ bản sao giấy tờ định danh nếu hợp đồng không yêu cầu.</div>
+                </div>
+
+                <div class="col-12 d-flex justify-content-between align-items-center pt-2 border-top">
+                    <span class="small text-muted"><i class="bi bi-info-circle me-1"></i> Nếu nhận xe ngoài khung giữ chỗ hiện tại, hãy <a href="#rnt02-modify-section">điều chỉnh lịch qua RNT-02</a> trước.</span>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+                        <i class="bi bi-check2-all me-1"></i> Xác Nhận Bàn Giao Xe (RNT-03)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    {% elif detail.actual_handover_at_display %}
+    {% set hnfd = handover_note_form_data if handover_note_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4" id="rnt03-confirmed-handover">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-file-earmark-lock me-1 text-primary"></i> Biên Bản Bàn Giao Xe Đã Xác Nhận (Bất Biến — TPL-RNT-001)</span>
+            <span class="badge bg-primary">HANDED_OVER</span>
+        </div>
+        <div class="card-body p-3 p-md-4 small">
+            <div class="row g-3 mb-3">
+                <div class="col-md-3"><span class="text-muted d-block">Thời gian giao thực tế</span><strong>{{ detail.actual_handover_at_display }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Thời điểm hệ thống ghi nhận</span><strong>{{ detail.handover_recorded_at_display or '-' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Nhân viên bàn giao</span><strong>{{ detail.handover_by_username or '-' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Người nhận xe</span><strong>{{ detail.handover_receiver_name or '-' }}</strong>{% if detail.handover_receiver_phone %} ({{ detail.handover_receiver_phone }}){% endif %}</div>
+                <div class="col-md-3"><span class="text-muted d-block">Số kilomet lúc giao</span><strong>{{ "{:,}".format(detail.handover_odometer_km).replace(",", ".") if detail.handover_odometer_km is not none else '-' }} km</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Nhiên liệu lúc giao</span><strong>{{ detail.handover_fuel_level or '-' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Tình trạng thân xe</span><div>{{ detail.handover_body_condition or '-' }}</div></div>
+                <div class="col-md-3"><span class="text-muted d-block">Phụ kiện kèm theo</span><div>{{ detail.handover_accessories or '-' }}</div></div>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+                <div class="fw-bold mb-2"><i class="bi bi-paperclip me-1"></i> Tệp Ảnh &amp; Biên Bản Đính Kèm (NFR-07)</div>
+                {% if detail.handover_evidences %}
+                <ul class="list-group list-group-flush">
+                    {% for ev in detail.handover_evidences %}
+                    <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-file-earmark-check me-1 text-primary"></i>
+                            <strong>{{ ev.file_name }}</strong>
+                            <span class="badge bg-secondary ms-1">{{ ev.stage }}</span>
+                            <span class="text-muted ms-1">({{ (ev.file_size_bytes / 1024)|round(1) }} KB • {{ ev.uploaded_by_username or '-' }} • {{ ev.created_at_display }})</span>
+                            {% if ev.is_identity_copy and ev.retention_expires_at_display %}<span class="badge bg-warning text-dark ms-1">Lưu đến {{ ev.retention_expires_at_display }}</span>{% endif %}
+                        </span>
+                        <a href="/rentals/{{ detail.rental_code }}/evidence/{{ ev.id }}/download" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-download me-1"></i> Tải về
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-muted">Chưa có tệp đính kèm.</div>
+                {% endif %}
+            </div>
+
+            <div class="border-top pt-3">
+                <div class="fw-bold mb-2"><i class="bi bi-chat-square-text me-1"></i> Ghi Chú Bổ Sung Sau Xác Nhận (Append-Only)</div>
+                {% if detail.handover_notes %}
+                <ul class="list-group mb-3">
+                    {% for hn in detail.handover_notes %}
+                    <li class="list-group-item py-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ hn.author_username }}</strong>
+                            <span class="text-muted">{{ hn.created_at_display }}</span>
+                        </div>
+                        <div class="mt-1">{{ hn.note }}</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted mb-2">Chưa có ghi chú bổ sung nào.</p>
+                {% endif %}
+
+                {% if detail.can_add_handover_note %}
+                <form method="post" action="/rentals/{{ detail.rental_code }}/handover-notes" class="row g-2 align-items-end">
+                    <div class="col-md-10">
+                        <label class="form-label small fw-semibold" for="handover_addendum_note">Thêm ghi chú bổ sung (chỉ DSP, không sửa dữ liệu biên bản gốc)</label>
+                        <input type="text" class="form-control form-control-sm" id="handover_addendum_note" name="note" minlength="5" maxlength="2000" value="{{ hnfd.get('note', '') }}" required placeholder="Nhập chi tiết cần đính chính hoặc ghi nhận thêm...">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+                            <i class="bi bi-plus-circle me-1"></i> Lưu Ghi Chú
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if detail.can_return %}
+    {% set rtfd = return_form_data if return_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4" id="rnt04-return-section">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-arrow-return-left me-1 text-primary"></i> Đối Chiếu &amp; Ghi Nhận Trả Xe (RNT-04 / TPL-RNT-001 / NFR-07)
+        </div>
+        <div class="card-body p-3 p-md-4 small">
+            <div class="alert alert-light border mb-3 py-2">
+                <strong>Cơ sở đối chiếu lúc bàn giao (RNT-03):</strong>
+                Giao lúc <strong>{{ detail.actual_handover_at_display }}</strong> • Hẹn trả: <strong>{{ detail.reserved_end_display }}</strong> •
+                ODO giao: <strong>{{ "{:,}".format(detail.handover_odometer_km).replace(",", ".") if detail.handover_odometer_km is not none else '-' }} km</strong> •
+                Nhiên liệu giao: <strong>{{ detail.handover_fuel_level or '-' }}</strong> •
+                Thân xe giao: {{ detail.handover_body_condition or '-' }} • Phụ kiện giao: {{ detail.handover_accessories or '-' }}
+            </div>
+
+            <form method="post" action="/rentals/{{ detail.rental_code }}/return" enctype="multipart/form-data" class="row g-3">
+                <input type="hidden" name="version" value="{{ detail.version }}">
+                <input type="hidden" name="idempotency_key" value="{{ rtfd.get('idempotency_key', '') }}">
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_actual_at">Thời điểm trả xe thực tế <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="ret_actual_at" name="actual_return_at" value="{{ rtfd.get('actual_return_at', '') }}" required>
+                    <div class="form-text text-muted">Không sớm hơn lúc bàn giao ({{ detail.actual_handover_at_display }}) và không ở tương lai.</div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_person_name">Người trả xe / đại diện <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="ret_person_name" name="return_person_name" maxlength="200" value="{{ rtfd.get('return_person_name', detail.handover_receiver_name or '') }}" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="ret_person_phone">Điện thoại người trả</label>
+                    <input type="text" class="form-control form-control-sm" id="ret_person_phone" name="return_person_phone" maxlength="30" value="{{ rtfd.get('return_person_phone', detail.handover_receiver_phone or '') }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold" for="ret_odo_km">Số kilomet trả (ODO) <span class="text-danger">*</span></label>
+                    <input type="number" min="{{ detail.handover_odometer_km or 0 }}" step="1" class="form-control form-control-sm" id="ret_odo_km" name="return_odometer_km" value="{{ rtfd.get('return_odometer_km', '') }}" required>
+                    <div class="form-text text-muted">Tối thiểu {{ detail.handover_odometer_km or 0 }} km.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_body">Tình trạng thân xe lúc trả <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ret_body" name="return_body_condition" rows="2" maxlength="2000" required>{{ rtfd.get('return_body_condition', '') }}</textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_fuel">Nhiên liệu lúc trả <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ret_fuel" name="return_fuel_level" rows="2" maxlength="500" required>{{ rtfd.get('return_fuel_level', '') }}</textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_accessories">Phụ kiện lúc trả <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="ret_accessories" name="return_accessories" rows="2" maxlength="2000" required>{{ rtfd.get('return_accessories', '') }}</textarea>
+                </div>
+
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="ret_files">Bằng chứng nhận lại xe <span class="text-danger">*</span></label>
+                    <input type="file" class="form-control form-control-sm" id="ret_files" name="files" accept=".pdf,.jpg,.jpeg,.png" multiple required>
+                    <div class="form-text text-muted">PDF/JPG/PNG, tối đa 5 MB/tệp (NFR-07).</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-check mt-md-4 pt-md-1">
+                        <input class="form-check-input" type="checkbox" value="1" id="ret_needs_maint" name="needs_maintenance" {% if rtfd.get('needs_maintenance') %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold" for="ret_needs_maint">Xe cần kiểm tra/sửa (MAINTENANCE)</label>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="ret_maint_note">Ghi chú kỹ thuật / bảo dưỡng (TRN-01)</label>
+                    <input type="text" class="form-control form-control-sm" id="ret_maint_note" name="maintenance_note" maxlength="500" value="{{ rtfd.get('maintenance_note', '') }}" placeholder="Ví dụ: Cần kiểm tra phanh trước / vỏ sau">
+                </div>
+
+                <div class="col-12 d-flex justify-content-between align-items-center pt-2 border-top">
+                    <span class="small text-muted"><i class="bi bi-shield-check me-1"></i> Nếu trả muộn sẽ hiển thị số giờ/phút vượt, không tự động tính tiền phạt; đề nghị phụ phí thực hiện qua <code>SAL-08</code>.</span>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i> Xác Nhận Nhận Lại &amp; Giải Phóng Xe (RNT-04)
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if detail.actual_return_at_display %}
+    {% set rnfd = return_note_form_data if return_note_form_data is defined else {} %}
+    <div class="card border shadow-sm mb-4" id="rnt04-confirmed-return">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-clipboard-check me-1 text-primary"></i> Biên Bản Nhận Lại &amp; Đối Chiếu Giao – Trả (Bất Biến — TPL-RNT-001)</span>
+            <div class="d-flex gap-2">
+                {% if detail.late_minutes > 0 %}
+                <span class="badge bg-danger">TRẢ MUỘN {{ detail.late_duration_display }} (KHÔNG TỰ PHẠT)</span>
+                {% else %}
+                <span class="badge bg-success">ĐÚNG / SỚM HẠN</span>
+                {% endif %}
+                <span class="badge bg-primary">{{ detail.status }}</span>
+            </div>
+        </div>
+        <div class="card-body p-3 p-md-4 small">
+            {% if detail.maintenance_conflicting_bookings %}
+            <div class="alert alert-warning border mb-3">
+                <div class="fw-bold"><i class="bi bi-wrench-adjustable me-1"></i> Xe chưa thể chuyển sang MAINTENANCE do còn lịch tương lai (TRN-01):</div>
+                <ul class="mb-1 mt-1">
+                    {% for mb in detail.maintenance_conflicting_bookings %}
+                    <li><code>{{ mb.reference_code }}</code> ({{ mb.start_time }} → {{ mb.end_time }} • {{ mb.status }})</li>
+                    {% endfor %}
+                </ul>
+                <a href="/admin/trucks/{{ detail.assigned_truck_id }}/edit" class="btn btn-outline-primary btn-sm mt-1">Mở hồ sơ xe (TRN-01)</a>
+            </div>
+            {% endif %}
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-3"><span class="text-muted d-block">Thời điểm trả thực tế</span><strong>{{ detail.actual_return_at_display }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Thời điểm hệ thống ghi nhận</span><strong>{{ detail.return_recorded_at_display or '-' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Nhân viên nhận lại</span><strong>{{ detail.return_by_username or '-' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Người trả xe</span><strong>{{ detail.return_person_name or '-' }}</strong>{% if detail.return_person_phone %} ({{ detail.return_person_phone }}){% endif %}</div>
+                <div class="col-md-3"><span class="text-muted d-block">ODO giao → ODO trả (Quãng đường)</span><strong>{{ "{:,}".format(detail.handover_odometer_km).replace(",", ".") if detail.handover_odometer_km is not none else '-' }} → {{ "{:,}".format(detail.return_odometer_km).replace(",", ".") if detail.return_odometer_km is not none else '-' }} km</strong> (<span class="text-primary fw-bold">+{{ "{:,}".format(detail.distance_traveled_km).replace(",", ".") if detail.distance_traveled_km is not none else 0 }} km</span>)</div>
+                <div class="col-md-3"><span class="text-muted d-block">Thời gian vượt hạn</span><strong>{{ detail.late_duration_display or '0 phút (Đúng hạn)' }}</strong></div>
+                <div class="col-md-3"><span class="text-muted d-block">Tình trạng bảo dưỡng</span><strong>{% if detail.return_needs_maintenance %}Cần kiểm tra/sửa ({{ detail.return_maintenance_note or '-' }}){% else %}Bình thường{% endif %}</strong></div>
+                <div class="col-md-3">
+                    <span class="text-muted d-block">Phụ phí đơn thuê (SAL-08)</span>
+                    <strong>{{ detail.surcharge_count }} đề nghị ({{ detail.pending_surcharge_count }} chờ duyệt)</strong>
+                    {% if detail.order_code %}<a href="/sales/orders/{{ detail.order_code }}#surchargeSection" class="btn btn-outline-primary btn-sm d-inline-block ms-1">Đề nghị / Xem SAL-08</a>{% endif %}
+                </div>
+            </div>
+
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Hạng Mục Đối Chiếu (TPL-RNT-001)</th>
+                            <th>Lúc Bàn Giao (RNT-03 — Bất Biến)</th>
+                            <th>Lúc Nhận Lại (RNT-04)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="fw-semibold">Thân xe</td>
+                            <td>{{ detail.handover_body_condition or '-' }}</td>
+                            <td>{{ detail.return_body_condition or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-semibold">Nhiên liệu</td>
+                            <td>{{ detail.handover_fuel_level or '-' }}</td>
+                            <td>{{ detail.return_fuel_level or '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-semibold">Phụ kiện kèm theo</td>
+                            <td>{{ detail.handover_accessories or '-' }}</td>
+                            <td>{{ detail.return_accessories or '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+                <div class="fw-bold mb-2"><i class="bi bi-paperclip me-1"></i> Bằng Chứng Nhận Lại Xe (STAGE: RETURN — NFR-07)</div>
+                {% if detail.return_evidences %}
+                <ul class="list-group list-group-flush">
+                    {% for ev in detail.return_evidences %}
+                    <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="bi bi-file-earmark-check me-1 text-primary"></i>
+                            <strong>{{ ev.file_name }}</strong>
+                            <span class="badge bg-info text-dark ms-1">{{ ev.stage }}</span>
+                            <span class="text-muted ms-1">({{ (ev.file_size_bytes / 1024)|round(1) }} KB • {{ ev.uploaded_by_username or '-' }} • {{ ev.created_at_display }})</span>
+                        </span>
+                        <a href="/rentals/{{ detail.rental_code }}/evidence/{{ ev.id }}/download" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-download me-1"></i> Tải về
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+
+            <div class="border-top pt-3">
+                <div class="fw-bold mb-2"><i class="bi bi-chat-square-text me-1"></i> Ghi Chú Bổ Sung Phần Nhận Lại (Append-Only)</div>
+                {% if detail.return_notes %}
+                <ul class="list-group mb-3">
+                    {% for rn in detail.return_notes %}
+                    <li class="list-group-item py-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ rn.author_username }}</strong>
+                            <span class="text-muted">{{ rn.created_at_display }}</span>
+                        </div>
+                        <div class="mt-1">{{ rn.note }}</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted mb-2">Chưa có ghi chú bổ sung phần nhận lại.</p>
+                {% endif %}
+
+                {% if detail.can_add_return_note %}
+                <form method="post" action="/rentals/{{ detail.rental_code }}/return-notes" class="row g-2 align-items-end">
+                    <div class="col-md-10">
+                        <label class="form-label small fw-semibold" for="return_addendum_note">Thêm ghi chú bổ sung nhận lại (chỉ DSP, không sửa dữ liệu gốc)</label>
+                        <input type="text" class="form-control form-control-sm" id="return_addendum_note" name="note" minlength="5" maxlength="2000" value="{{ rnfd.get('note', '') }}" required placeholder="Ghi nhận thêm sau kiểm tra trả xe...">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+                            <i class="bi bi-plus-circle me-1"></i> Lưu Ghi Chú Trả
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if current_user.role in ['SAL', 'MGR'] %}
+    <div class="alert alert-light border small mb-4">
+        <i class="bi bi-eye me-1 text-primary"></i> Chế độ chỉ đọc cho vai trò <strong>{{ current_user.role }}</strong>: chỉ nhân viên điều phối (<code>DSP</code>) mới được thao tác bàn giao hoặc thêm ghi chú bổ sung (<code>NFR-01</code>).
+    </div>
+    {% endif %}
+    {% elif current_user.role in ['SAL', 'MGR'] %}
+    <div class="alert alert-light border small mb-4">
+        <i class="bi bi-eye me-1 text-primary"></i> Chế độ chỉ đọc cho vai trò <strong>{{ current_user.role }}</strong>: chỉ nhân viên điều phối (<code>DSP</code>) mới được tra cứu và giữ xe trên hồ sơ thuê (<code>NFR-01</code>).
+    </div>
+    {% endif %}
+
+    {% if detail.payment_summary %}
+    {% set ps = detail.payment_summary %}
+    <div id="rnt05-surcharges-financial" class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-receipt-cutoff me-1 text-primary"></i> Đối Soát Phụ Phí (SAL-08) &amp; Thanh Toán Chỉ Đọc (RNT-05)</span>
+            <span class="badge {% if ps.payment_status == 'PAID' %}bg-success{% elif ps.payment_status == 'PARTIALLY_PAID' %}bg-warning text-dark{% elif ps.payment_status == 'UNPAID' %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ ps.payment_status }}
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 mb-3 text-center">
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Giá báo giá chốt</div>
+                        <div class="fw-bold">{{ "{:,}".format(ps.base_locked_amount_vnd) }} đ</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Phụ phí APPROVED</div>
+                        <div class="fw-bold text-success">+{{ "{:,}".format(ps.approved_surcharge_vnd) }} đ</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Phụ phí REJECTED</div>
+                        <div class="fw-bold text-muted">{{ "{:,}".format(ps.rejected_surcharge_vnd) }} đ (0đ)</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Tổng phải thu</div>
+                        <div class="fw-bold text-primary">{{ "{:,}".format(ps.total_receivable_vnd) }} đ</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Đã thu thực tế</div>
+                        <div class="fw-bold">{{ "{:,}".format(ps.collected_amount_vnd) }} đ</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="border p-2 bg-white h-100">
+                        <div class="small text-muted">Còn phải thu</div>
+                        <div class="fw-bold {% if ps.remaining_amount_vnd > 0 %}text-danger{% else %}text-success{% endif %}">{{ "{:,}".format(ps.remaining_amount_vnd) }} đ</div>
+                    </div>
+                </div>
+            </div>
+            <div class="small text-muted mb-3">
+                <i class="bi bi-info-circle me-1"></i> Hạn thanh toán: <strong>{{ ps.payment_due_date_display or '-' }}</strong>
+                {% if ps.is_payment_overdue %}<span class="badge bg-danger ms-1">QUÁ HẠN THANH TOÁN</span>{% endif %}
+                — Thông tin thanh toán hiển thị <strong>chỉ đọc (read-only)</strong>; việc thu tiền (<code>PAY-02</code>), đặt cọc và hợp đồng dài hạn được quản lý riêng ngoài hồ sơ thuê xe.
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã Phụ Phí</th>
+                            <th>Lý Do &amp; Đề Nghị</th>
+                            <th>Số Tiền</th>
+                            <th>Trạng Thái &amp; Tác Động</th>
+                            <th>Quyết Định Quản Lý (MGR)</th>
+                            <th class="text-end pe-3">Bằng Chứng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if detail.surcharges %}
+                        {% for sur in detail.surcharges %}
+                        <tr>
+                            <td class="small fw-bold text-nowrap">{{ sur.surcharge_code }}</td>
+                            <td class="small">
+                                <div>{{ sur.reason }}</div>
+                                <div class="text-muted">{{ sur.requested_by_username }} ({{ sur.requested_by_role }}) · {{ sur.requested_at_display }}</div>
+                            </td>
+                            <td class="small fw-semibold text-nowrap">{{ "{:,}".format(sur.amount_vnd) }} đ</td>
+                            <td class="small">
+                                {% if sur.status == 'APPROVED' %}
+                                <span class="badge bg-success">APPROVED (+ Phải thu)</span>
+                                {% elif sur.status == 'REJECTED' %}
+                                <span class="badge bg-secondary">REJECTED (Không cộng)</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">PENDING (Chặn hoàn tất)</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                {% if sur.reviewed_by_username %}
+                                <div><strong>{{ sur.reviewed_by_username }}</strong> ({{ sur.reviewed_at_display or '-' }})</div>
+                                {% if sur.review_notes %}<div class="text-muted">{{ sur.review_notes }}</div>{% endif %}
+                                {% else %}
+                                <span class="text-muted">Đang chờ MGR phê duyệt</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-3 small">
+                                {% if sur.can_download_evidence %}
+                                <a href="{{ sur.download_url }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-paperclip me-1"></i>Tải</a>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-3 text-muted small">
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có khoản phụ phí nào (SAL-08) phát sinh trên đơn thuê này.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div id="rnt05-completion-section" class="card border shadow-sm mb-4">
+        <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-patch-check me-1 text-primary"></i> Hoàn Tất Hồ Sơ Thuê Xe &amp; Khóa Bất Biến (RNT-05)</span>
+            <span class="badge {% if detail.status == 'COMPLETED' %}bg-success{% else %}bg-secondary{% endif %}">{{ detail.status }}</span>
+        </div>
+        <div class="card-body">
+            {% if detail.status == 'COMPLETED' %}
+            <div class="alert alert-success border mb-0">
+                <div class="fw-bold mb-1"><i class="bi bi-lock-fill me-1"></i> Hồ sơ đã hoàn tất (COMPLETED) và khóa bất biến toàn bộ biên bản gốc</div>
+                <div class="small">
+                    <strong>Chốt bởi:</strong> {{ detail.completed_by_username or '-' }} |
+                    <strong>Thời điểm:</strong> {{ detail.completed_at_display or '-' }} |
+                    <strong>Đơn dịch vụ:</strong> <span class="badge bg-success">{{ detail.order_status or 'COMPLETED' }}</span>
+                </div>
+                {% if detail.completion_note %}
+                <div class="small mt-1"><strong>Ghi chú kết thúc:</strong> {{ detail.completion_note }}</div>
+                {% endif %}
+            </div>
+
+            <div id="rnt05-completion-exceptions" class="mt-3 pt-3 border-top">
+                <div class="fw-bold small mb-2">
+                    <i class="bi bi-file-earmark-medical me-1 text-warning"></i> Chứng Từ Bổ Sung Xử Lý Ngoại Lệ Sau Hoàn Tất (MGR Phê Duyệt)
+                </div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã Chứng Từ</th>
+                                <th>Phân Loại &amp; Sai Sót</th>
+                                <th>Hướng Xử Lý Đề Xuất</th>
+                                <th>Trạng Thái</th>
+                                <th>Phê Duyệt Quản Lý (MGR)</th>
+                                <th class="text-end pe-3">Tệp / Thao Tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if detail.completion_exceptions %}
+                            {% set rfd = exception_review_form_data if exception_review_form_data is defined else {} %}
+                            {% for ex in detail.completion_exceptions %}
+                            <tr>
+                                <td class="small fw-bold text-nowrap">{{ ex.exception_code }}</td>
+                                <td class="small">
+                                    <span class="badge bg-secondary mb-1">{{ ex.category }}</span>
+                                    <div class="fw-semibold">{{ ex.title }}</div>
+                                    <div class="text-muted">{{ ex.description }}</div>
+                                    {% if ex.reference_amount_vnd is not none %}
+                                    <div class="text-muted">Tham chiếu: {{ "{:,}".format(ex.reference_amount_vnd) }} đ</div>
+                                    {% endif %}
+                                    <div class="text-muted">Lập bởi {{ ex.requested_by_username }} ({{ ex.requested_by_role }}) · {{ ex.requested_at_display }}</div>
+                                </td>
+                                <td class="small">{{ ex.proposed_resolution }}</td>
+                                <td class="small">
+                                    {% if ex.status == 'APPROVED' %}
+                                    <span class="badge bg-success">APPROVED</span>
+                                    {% elif ex.status == 'REJECTED' %}
+                                    <span class="badge bg-danger">REJECTED</span>
+                                    {% else %}
+                                    <span class="badge bg-warning text-dark">PENDING</span>
+                                    {% endif %}
+                                </td>
+                                <td class="small">
+                                    {% if ex.reviewed_by_username %}
+                                    <div><strong>{{ ex.reviewed_by_username }}</strong> ({{ ex.reviewed_at_display or '-' }})</div>
+                                    {% if ex.review_notes %}<div class="text-muted">{{ ex.review_notes }}</div>{% endif %}
+                                    {% else %}
+                                    <span class="text-muted">Chờ Quản lý vận hành phê duyệt</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-3 small">
+                                    {% if ex.download_url %}
+                                    <a href="{{ ex.download_url }}" class="btn btn-outline-secondary btn-sm mb-1"><i class="bi bi-paperclip me-1"></i>Tải</a>
+                                    {% endif %}
+                                    {% if ex.can_review %}
+                                    <form method="post" action="/rentals/{{ detail.rental_code }}/completion-exceptions/{{ ex.exception_code }}/decision" class="mt-1 text-start">
+                                        <input type="hidden" name="version" value="{{ ex.version }}">
+                                        <input type="text" name="review_notes" class="form-control form-control-sm mb-1" minlength="5" maxlength="1000" required placeholder="Ghi chú quyết định xử lý..." value="{{ rfd.get('review_notes', '') if rfd.get('exception_code') == ex.exception_code else '' }}">
+                                        <div class="d-flex gap-1 justify-content-end">
+                                            <button type="submit" name="decision" value="APPROVED" class="btn btn-success btn-sm">Phê duyệt</button>
+                                            <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm">Từ chối</button>
+                                        </div>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-3 text-muted small">
+                                    <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có chứng từ bổ sung ngoại lệ nào phát sinh sau khi hoàn tất hồ sơ.
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if detail.can_create_completion_exception %}
+                {% set efd = exception_form_data if exception_form_data is defined else {} %}
+                <form method="post" action="/rentals/{{ detail.rental_code }}/completion-exceptions" enctype="multipart/form-data" class="row g-2 border p-3 bg-light">
+                    <input type="hidden" name="idempotency_key" value="{{ efd.get('idempotency_key', '') }}">
+                    <div class="col-12 small fw-bold text-primary">
+                        <i class="bi bi-file-earmark-plus me-1"></i> Lập Chứng Từ Bổ Sung Xử Lý Ngoại Lệ (Không Mở Lại Hồ Sơ Gốc)
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="exc_category">Phân loại sai sót <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" id="exc_category" name="category" required>
+                            {% for cat_val, cat_lbl in [('ODO_ERROR', 'Sai lệch ODO'), ('CONDITION_MISMATCH', 'Sai lệch tình trạng xe'), ('BILLING_DISCREPANCY', 'Chênh lệch đối soát'), ('MISSING_DOCUMENT', 'Bổ sung chứng từ'), ('OTHER', 'Ngoại lệ khác')] %}
+                            <option value="{{ cat_val }}" {% if efd.get('category') == cat_val %}selected{% endif %}>{{ cat_lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="exc_title">Tiêu đề sai sót <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="exc_title" name="title" minlength="5" maxlength="200" value="{{ efd.get('title', '') }}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold" for="exc_amount">Giá trị tham chiếu (VNĐ)</label>
+                        <input type="number" min="0" step="1" class="form-control form-control-sm" id="exc_amount" name="reference_amount_vnd" value="{{ efd.get('reference_amount_vnd', '') }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="exc_desc">Mô tả chi tiết sai sót <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm" id="exc_desc" name="description" rows="2" minlength="10" maxlength="2000" required>{{ efd.get('description', '') }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold" for="exc_res">Cách xử lý ngoại lệ đề xuất <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm" id="exc_res" name="proposed_resolution" rows="2" minlength="10" maxlength="1000" required>{{ efd.get('proposed_resolution', '') }}</textarea>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold" for="exc_file">Bằng chứng đính kèm (tùy chọn, PDF/JPG/PNG ≤ 5 MB)</label>
+                        <input type="file" class="form-control form-control-sm" id="exc_file" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-warning text-dark btn-sm w-100 fw-semibold">
+                            <i class="bi bi-send-check me-1"></i> Gửi MGR Phê Duyệt Ngoại Lệ
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+            {% elif detail.status == 'RETURNED' %}
+                {% if detail.complete_block_reason %}
+                <div class="alert alert-warning border small mb-3">
+                    <i class="bi bi-exclamation-triangle me-1"></i> {{ detail.complete_block_reason }}
+                </div>
+                {% endif %}
+                {% if current_user.role == 'DSP' and detail.can_complete %}
+                {% set cfd = completion_form_data if completion_form_data is defined else {} %}
+                <form method="post" action="/rentals/{{ detail.rental_code }}/complete" class="row g-3 align-items-end">
+                    <input type="hidden" name="version" value="{{ detail.version }}">
+                    <input type="hidden" name="idempotency_key" value="{{ cfd.get('idempotency_key', '') }}">
+                    <div class="col-md-9">
+                        <label class="form-label small fw-semibold" for="completion_note">Ghi chú kết thúc hồ sơ (tùy chọn)</label>
+                        <input type="text" class="form-control form-control-sm" id="completion_note" name="completion_note" maxlength="1000" value="{{ cfd.get('completion_note', '') }}" placeholder="Ví dụ: Đã kiểm tra đủ 2 biên bản và xử lý xong phụ phí SAL-08...">
+                        <div class="form-text text-muted">Thao tác sẽ đóng đơn dịch vụ sang COMPLETED và giữ nguyên số dư thanh toán thực tế (không tự ép PAID).</div>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                            <i class="bi bi-check2-all me-1"></i> Chốt Hoàn Tất Hồ Sơ (RNT-05)
+                        </button>
+                    </div>
+                </form>
+                {% elif current_user.role != 'DSP' %}
+                <div class="small text-muted">
+                    <i class="bi bi-eye me-1"></i> Chế độ chỉ đọc: chỉ điều phối viên (<code>DSP</code>) được phép chốt hoàn tất hồ sơ từ <code>RETURNED</code> sang <code>COMPLETED</code>.
+                </div>
+                {% endif %}
+            {% else %}
+            <div class="small text-muted mb-0">
+                <i class="bi bi-hourglass-split me-1"></i> Hồ sơ cần hoàn tất bàn giao (<code>RNT-03</code>) và nhận lại xe (<code>RNT-04</code>) trước khi chốt hoàn tất (<code>RNT-05</code>).
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card border shadow-sm">
+        <div class="card-header bg-light fw-bold">
+            <i class="bi bi-clock-history me-1"></i> Nhật Ký Kiểm Toán Hồ Sơ Thuê (BR-17)
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Thời Điểm</th>
+                        <th>Hành Động</th>
+                        <th>Chuyển Trạng Thái</th>
+                        <th>Xe / Khung Giờ</th>
+                        <th>Người Thực Hiện</th>
+                        <th>Chi Tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detail.audit_logs %}
+                    {% for log in detail.audit_logs %}
+                    <tr>
+                        <td class="small text-nowrap">{{ log.created_at_display }}</td>
+                        <td class="small fw-bold">{{ log.action }}</td>
+                        <td class="small">{{ log.previous_status or '-' }} → {{ log.new_status }}</td>
+                        <td class="small">{{ log.truck_plate or '-' }}{% if log.window_display %} ({{ log.window_display }}){% endif %}</td>
+                        <td class="small">{{ log.actor_username }}</td>
+                        <td class="small">
+                            <div>{{ log.change_summary }}</div>
+                            {% if log.reason %}<div class="text-muted"><strong>Lý do:</strong> {{ log.reason }}</div>{% endif %}
+                            {% if log.customer_communication_note %}<div class="text-muted"><strong>Trao đổi khách:</strong> {{ log.customer_communication_note }}</div>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-3 text-muted small">
+                            <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có bản ghi kiểm toán nào cho hồ sơ thuê này.
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

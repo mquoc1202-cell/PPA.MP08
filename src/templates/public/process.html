@@ -1,0 +1,44 @@
+{% extends "public_base.html" %}
+
+{% block title %}{{ page.title }} - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="mb-4 gsap-reveal">
+        <span class="overline text-primary d-block mb-1">QUY TRÌNH PHỤC VỤ CHUẨN HÓA</span>
+        <h1 class="h2 fw-bold mb-2">{{ page.title }}</h1>
+        {% if page.summary %}
+        <p class="text-muted mb-3">{{ page.summary }}</p>
+        {% endif %}
+        <div class="public-card p-3 small mb-4">
+            {{ page.body_html | safe }}
+        </div>
+    </div>
+
+    {% set steps = page.metadata.get("steps", []) %}
+    {% if steps %}
+    <div class="row g-3 mb-4">
+        {% for st in steps %}
+        <div class="col-md-6 col-lg-4 gsap-reveal">
+            <div class="public-card p-4 h-100">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-primary me-2">BƯỚC {{ st.step }}</span>
+                    <h2 class="h6 fw-bold mb-0">{{ st.title }}</h2>
+                </div>
+                <p class="small text-muted mb-0">{{ st.desc }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="public-card p-5 text-center text-muted mb-4">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        Chưa có nội dung quy trình nào được xuất bản.
+    </div>
+    {% endif %}
+
+    <a href="/requests/new" class="btn btn-primary">
+        <i class="bi bi-send me-1"></i> Bắt Đầu Gửi Yêu Cầu Dịch Vụ
+    </a>
+</div>
+{% endblock %}

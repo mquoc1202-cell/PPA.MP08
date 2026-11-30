@@ -1,0 +1,28 @@
+{% extends "public_base.html" %}
+
+{% block title %}404 - Không Tìm Thấy Nội Dung - Freight Logistics{% endblock %}
+
+{% block content %}
+<div class="container px-3 px-lg-4 py-5">
+    <div class="row justify-content-center my-4">
+        <div class="col-md-8 col-lg-6 text-center">
+            <div class="public-card p-4 p-lg-5">
+                <i class="bi bi-exclamation-circle text-muted display-4 d-block mb-3"></i>
+                <span class="overline text-primary d-block mb-1">THÔNG BÁO HỆ THỐNG</span>
+                <h1 class="h3 fw-bold mb-2">Không Tìm Thấy Trang (404)</h1>
+                <p class="small text-muted mb-4">
+                    {{ error_message or "Nội dung bạn truy cập không tồn tại hoặc chưa được xuất bản công khai." }}
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="/" class="btn btn-primary px-4">
+                        <i class="bi bi-house-door me-1"></i> Về Trang Chủ
+                    </a>
+                    <a href="/services" class="btn btn-outline-dark px-4">
+                        Xem Dịch Vụ
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
