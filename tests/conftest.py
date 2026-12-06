@@ -77,6 +77,8 @@ def test_app(db_session: Session) -> FastAPI:
     from src.web.warehouse_adjustments import router as web_warehouse_adjustments_router
     from src.web.finance_receivables import router as web_finance_receivables_router
     from src.web.finance_payments import router as web_finance_payments_router
+    from src.web.knowledge import router as web_knowledge_router
+    from src.web.idp import router as web_idp_router
     try:
         from src.web.auth import router as web_auth_router
     except ImportError:
@@ -130,6 +132,8 @@ def test_app(db_session: Session) -> FastAPI:
     app.include_router(web_warehouse_adjustments_router)
     app.include_router(web_finance_receivables_router)
     app.include_router(web_finance_payments_router)
+    app.include_router(web_knowledge_router)
+    app.include_router(web_idp_router)
     if web_auth_router:
         app.include_router(web_auth_router)
 

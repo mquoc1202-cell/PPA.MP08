@@ -36,6 +36,8 @@ from src.web.warehouse_inventory import router as web_warehouse_inventory_router
 from src.web.warehouse_adjustments import router as web_warehouse_adjustments_router
 from src.web.finance_receivables import router as web_finance_receivables_router
 from src.web.finance_payments import router as web_finance_payments_router
+from src.web.knowledge import router as web_knowledge_router
+from src.web.idp import router as web_idp_router
 
 # Setup centralized logging
 setup_logging(settings.LOG_LEVEL)
@@ -502,6 +504,8 @@ app.include_router(web_warehouse_inventory_router)
 app.include_router(web_warehouse_adjustments_router)
 app.include_router(web_finance_receivables_router)
 app.include_router(web_finance_payments_router)
+app.include_router(web_knowledge_router)
+app.include_router(web_idp_router)
 
 if __name__ == "__main__":
     import uvicorn

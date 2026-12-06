@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block title %}Xử Lý Chứng Từ Thông Minh (IDP-01) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">IDP-01 • PHÂN LOẠI &amp; TRÍCH XUẤT CHỨNG TỪ (MỨC A1 — KHÔNG TỰ TẠO POSTED)</span>
+            <h1 class="h3 fw-bold mb-0"><i class="bi bi-file-earmark-medical-fill text-primary me-2"></i>Xử Lý Chứng Từ Thông Minh (PDF / JPG / PNG)</h1>
+        </div>
+        <span class="badge bg-dark" style="border-radius: 0 !important;">Vai trò: {{ current_user.role }}</span>
+    </div>
+
+    {% if success_message %}
+    <div class="alert alert-success alert-dismissible fade show" style="border-radius: 0 !important;" role="alert">
+        <i class="bi bi-check-circle me-2"></i>{{ success_message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+    {% if error_message %}
+    <div class="alert alert-danger alert-dismissible fade show" style="border-radius: 0 !important;" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ error_message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+    <!-- Upload Form -->
+    <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+        <div class="card-body">
+            <form method="post" action="/idp/upload" enctype="multipart/form-data" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold">Tệp chứng từ (PDF / JPG / PNG, tối đa 5 MB) <span class="text-danger">*</span></label>
+                    <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" class="form-control" style="border-radius: 0 !important;" required>
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold">Gợi ý ngữ cảnh (tùy chọn)</label>
+                    <input type="text" name="hint_text" class="form-control" style="border-radius: 0 !important;" placeholder="VD: Biên bản giao nhận đơn ORD-... hoặc phiếu thu...">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100" style="border-radius: 0 !important;">
+                        <i class="bi bi-cloud-upload me-1"></i>Trích xuất AI
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-9">
+            {% if selected_job %}
+            <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                    <div>
+                        <span class="fw-bold">{{ selected_job.job_code }}</span> — {{ selected_job.original_filename }}
+                        <span class="badge bg-dark ms-2" style="border-radius: 0 !important;">{{ selected_job.doc_type }}</span>
+                        <span class="badge {% if selected_job.status in ['CONFIRMED', 'CORRECTED'] %}bg-success{% elif selected_job.status == 'FAILED' %}bg-danger{% else %}bg-warning text-dark{% endif %} ms-1" style="border-radius: 0 !important;">{{ selected_job.status }}</span>
+                        <span class="small text-muted ms-2">v{{ selected_job.version }}</span>
+                    </div>
+                    {% if selected_job.status == 'FAILED' %}
+                    <form method="post" action="/idp/jobs/{{ selected_job.job_id }}/retry">
+                        <button type="submit" class="btn btn-warning btn-sm" style="border-radius: 0 !important;">
+                            <i class="bi bi-arrow-repeat me-1"></i>Chạy lại ({{ selected_job.retry_count }}/3)
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if selected_job.warnings %}
+                    <div class="alert alert-warning small py-2 px-3" style="border-radius: 0 !important;">
+                        <i class="bi bi-exclamation-triangle me-1"></i>{{ selected_job.warnings|join(' | ') }}
+                    </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <div class="border p-2 bg-light h-100" style="border-radius: 0 !important;">
+                                <div class="small fw-bold text-uppercase mb-2"><i class="bi bi-eye me-1"></i>Chứng từ gốc</div>
+                                {% if selected_job.mime_type.startswith('image/') %}
+                                <img src="/api/v1/ai/idp-01/jobs/{{ selected_job.job_id }}/file" alt="{{ selected_job.original_filename }}" class="img-fluid border">
+                                {% else %}
+                                <iframe src="/api/v1/ai/idp-01/jobs/{{ selected_job.job_id }}/file" class="w-100 border" style="height: 360px;"></iframe>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-7">
+                            <form method="post" action="/idp/jobs/{{ selected_job.job_id }}/review">
+                                <input type="hidden" name="version" value="{{ selected_job.version }}">
+                                {% set display_fields = selected_job.reviewed_fields if selected_job.reviewed_fields is not none else selected_job.extracted_fields %}
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-sm table-hover align-middle mb-0 small">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Trường thông tin</th>
+                                                <th>Giá trị (Sửa nếu sai)</th>
+                                                <th>Nguồn</th>
+                                                <th>Tin cậy</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for f in display_fields %}
+                                            <tr>
+                                                <td class="fw-bold">{{ f.field_label }}</td>
+                                                <td>
+                                                    <input type="text" name="field_val__{{ f.field_name }}" value="{{ f.value or '' }}" class="form-control form-control-sm" style="border-radius: 0 !important;" placeholder="Chưa đọc được / tự nhập">
+                                                    {% if f.warning %}<div class="text-danger mt-1">{{ f.warning }}</div>{% endif %}
+                                                </td>
+                                                <td class="text-muted">{{ f.source_span or '—' }}</td>
+                                                <td>
+                                                    <span class="badge {% if f.confidence >= 0.85 %}bg-success{% elif f.confidence >= 0.70 %}bg-primary{% else %}bg-danger{% endif %}" style="border-radius: 0 !important;">{{ (f.confidence * 100)|round|int }}%</span>
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 align-items-center">
+                                    <input type="text" name="review_note" class="form-control form-control-sm flex-grow-1" style="max-width: 260px; border-radius: 0 !important;" placeholder="Ghi chú rà soát...">
+                                    <button type="submit" name="decision" value="CONFIRMED" class="btn btn-success btn-sm" style="border-radius: 0 !important;"><i class="bi bi-check-lg me-1"></i>Xác nhận rà soát</button>
+                                    <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm" style="border-radius: 0 !important;"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+                                </div>
+                            </form>
+
+                            {% if selected_job.edit_history %}
+                            <div class="mt-3 pt-3 border-top">
+                                <div class="small fw-bold text-uppercase mb-1"><i class="bi bi-clock-history me-1"></i>Lịch sử chỉnh sửa (tách biệt bản gốc)</div>
+                                <ul class="small mb-0 ps-3">
+                                    {% for h in selected_job.edit_history %}
+                                    <li><strong>{{ h.field_name }}</strong>: "{{ h.old_value or '—' }}" → "{{ h.new_value or '—' }}" ({{ h.edited_by_username }}, {{ h.edited_at_display }})</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- IDP-02 Completeness & Consistency Validation Card -->
+            <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                    <div>
+                        <h6 class="mb-0 fw-bold text-uppercase"><i class="bi bi-check2-square text-primary me-2"></i>Đối Chiếu Tính Đầy Đủ &amp; Nhất Quán (IDP-02)</h6>
+                        <div class="small text-muted">So sánh hai phía với hồ sơ gốc theo tolerance xác định (Process Owner).</div>
+                    </div>
+                    {% if latest_validation %}
+                    <span class="badge {% if latest_validation.overall_status == 'PASSED' %}bg-success{% elif latest_validation.overall_status == 'BLOCKED' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">
+                        {{ latest_validation.overall_status }}
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <form method="post" action="/idp/jobs/{{ selected_job.job_id }}/validate" class="row g-2 align-items-end mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Hồ sơ gốc <span class="text-danger">*</span></label>
+                            <select name="target_entity_type" class="form-select form-select-sm" style="border-radius: 0 !important;">
+                                <option value="ORDER">ORDER</option>
+                                <option value="TRIP">TRIP</option>
+                                <option value="WAREHOUSE_LOT">WAREHOUSE_LOT</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Mã hồ sơ đối chiếu <span class="text-danger">*</span></label>
+                            <input type="text" name="target_entity_code" class="form-control form-control-sm" style="border-radius: 0 !important;" placeholder="VD: ORD-..., TRP-..., LOT-..." required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-sm w-100" style="border-radius: 0 !important;">
+                                <i class="bi bi-shield-check me-1"></i>Chạy đối chiếu IDP-02
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if latest_validation %}
+                        {% if latest_validation.findings %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Mức độ</th>
+                                        <th>Rule</th>
+                                        <th>Giá trị chứng từ</th>
+                                        <th>Giá trị hệ thống</th>
+                                        <th>Chi tiết</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for fd in latest_validation.findings %}
+                                    <tr>
+                                        <td>
+                                            <span class="badge {% if fd.severity == 'BLOCKING' %}bg-danger{% elif fd.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="border-radius: 0 !important;">{{ fd.severity }}</span>
+                                        </td>
+                                        <td class="fw-bold">{{ fd.rule_code }}</td>
+                                        <td>{{ fd.extracted_value or '—' }}</td>
+                                        <td>{{ fd.system_value or '—' }}</td>
+                                        <td>{{ fd.message }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-success small mb-0" style="border-radius: 0 !important;">
+                            <i class="bi bi-check-circle me-1"></i>Đạt 100% kiểm tra đầy đủ và nhất quán với {{ latest_validation.target_entity_type }}: {{ latest_validation.target_entity_code }}.
+                        </div>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- IDP-04 Document & Incident Summary Card -->
+            <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                    <div>
+                        <h6 class="mb-0 fw-bold text-uppercase"><i class="bi bi-file-earmark-text text-primary me-2"></i>Tóm Tắt Chứng Từ &amp; Sự Cố (IDP-04)</h6>
+                        <div class="small text-muted">Tóm tắt trung tính 5 phần, neo số liệu về nguồn; không suy luận trách nhiệm pháp lý hay duyệt phụ phí.</div>
+                    </div>
+                    <form method="post" action="/idp/jobs/{{ selected_job.job_id }}/summarize">
+                        <button type="submit" class="btn btn-outline-primary btn-sm" style="border-radius: 0 !important;">
+                            <i class="bi bi-magic me-1"></i>Tạo tóm tắt IDP-04
+                        </button>
+                    </form>
+                </div>
+                <div class="card-body">
+                    {% if latest_summary %}
+                    <div class="d-flex gap-2 align-items-center mb-2">
+                        <span class="badge {% if latest_summary.status == 'SAVED_NOTE' %}bg-success{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">{{ latest_summary.status }}</span>
+                        <span class="small text-muted">v{{ latest_summary.version }}</span>
+                    </div>
+                    <form method="post" action="/idp/summaries/{{ latest_summary.summary_id }}/save-note">
+                        <input type="hidden" name="version" value="{{ latest_summary.version }}">
+                        <input type="hidden" name="job_id" value="{{ selected_job.job_id }}">
+                        <textarea name="final_summary_text" rows="5" class="form-control form-control-sm mb-2" style="border-radius: 0 !important;">{{ latest_summary.final_summary_text or latest_summary.formatted_text }}</textarea>
+                        <button type="submit" class="btn btn-success btn-sm" style="border-radius: 0 !important;">
+                            <i class="bi bi-save me-1"></i>Lưu thành ghi chú nội bộ
+                        </button>
+                    </form>
+                    {% else %}
+                    <div class="text-muted small">Chưa có bản tóm tắt IDP-04 nào cho chứng từ này.</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div class="card border shadow-sm" style="border-radius: 0 !important;">
+                <div class="card-body text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>Chưa có chứng từ IDP-01 nào. Hãy tải lên tệp PDF, JPG hoặc PNG ở trên.
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-3">
+            <div class="card border shadow-sm" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                <div class="card-header bg-white py-3" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                    <h6 class="mb-0 fw-bold text-uppercase">Chứng Từ Gần Đây</h6>
+                </div>
+                <div class="list-group list-group-flush small">
+                    {% for j in recent_jobs %}
+                    <a href="/idp?job_id={{ j.job_id }}" class="list-group-item list-group-item-action {% if selected_job and selected_job.job_id == j.job_id %}active{% endif %}">
+                        <div class="fw-bold">{{ j.job_code }}</div>
+                        <div class="text-truncate">{{ j.original_filename }}</div>
+                        <div class="small opacity-75">{{ j.doc_type }} • {{ j.status }}</div>
+                    </a>
+                    {% else %}
+                    <div class="p-3 text-center text-muted">Chưa có dữ liệu.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

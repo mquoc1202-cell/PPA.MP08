@@ -72,6 +72,27 @@ def _render_detail(
     active_customers, _ = customer_service.list_customers(status="ACTIVE", page=1, page_size=100)
     assign_svc = assignment_service or SalesAssignmentService(intake_service.db)
     active_sal_assignees = assign_svc.list_active_sal_assignees()
+    from src.services.sri01_normalization_service import SRI01NormalizationService
+    from src.services.sri02_duplicate_service import SRI02DuplicateService
+    from src.services.sri03_classification_service import SRI03ClassificationService
+    from src.services.sri04_extraction_service import SRI04ExtractionService
+    from src.services.sri05_clarification_service import SRI05ClarificationService
+
+    latest_normalization = SRI01NormalizationService(intake_service.db).get_latest_for_request(
+        detail.request_code
+    )
+    latest_duplicates = SRI02DuplicateService(intake_service.db).get_latest_candidates(
+        detail.request_code
+    )
+    latest_classification = SRI03ClassificationService(intake_service.db).get_latest_for_request(
+        detail.request_code
+    )
+    latest_extraction = SRI04ExtractionService(intake_service.db).get_latest_for_request(
+        detail.request_code
+    )
+    latest_clarification_draft = SRI05ClarificationService(
+        intake_service.db
+    ).get_latest_by_request_code(detail.request_code)
     response = templates.TemplateResponse(
         request=request,
         name="sales/requests/detail.html",
@@ -81,6 +102,11 @@ def _render_detail(
             "detail": detail,
             "active_customers": active_customers,
             "active_sal_assignees": active_sal_assignees,
+            "latest_normalization": latest_normalization,
+            "latest_duplicates": latest_duplicates,
+            "latest_classification": latest_classification,
+            "latest_extraction": latest_extraction,
+            "latest_clarification_draft": latest_clarification_draft,
             "once_lookup_token": once_lookup_token,
             "comm_form_data": comm_form_data or {},
             "success_message": success_message,
@@ -310,6 +336,22 @@ def sales_requests_detail_view(
         success_message = "Đã lưu bản ghi trao đổi khách hàng bất biến (SAL-03)."
     elif comm_amended:
         success_message = "Đã bổ sung bản đính chính gắn với bản ghi trao đổi gốc (TPL-SAL-002)."
+    elif request.query_params.get("ai_normalized"):
+        success_message = "Đã tạo bản xem trước chuẩn hóa SRI-01 (không ghi đè dữ liệu gốc)."
+    elif request.query_params.get("ai_reviewed"):
+        success_message = "Đã lưu quyết định rà soát A1 và phản hồi cho SRI-01."
+    elif request.query_params.get("ai_dup_checked"):
+        success_message = "Đã hoàn tất kiểm tra yêu cầu trùng hoặc liên quan (AI SRI-02)."
+    elif request.query_params.get("ai_dup_decided"):
+        success_message = "Đã ghi nhận quyết định xử lý cảnh báo trùng SRI-02 (không tự gộp hồ sơ)."
+    elif request.query_params.get("ai_classified"):
+        success_message = "Đã phân loại dịch vụ, ý định và mức ưu tiên (AI SRI-03)."
+    elif request.query_params.get("ai_cls_reviewed"):
+        success_message = "Đã lưu xác nhận A1 cho kết quả phân loại SRI-03."
+    elif request.query_params.get("ai_extracted"):
+        success_message = "Đã trích xuất thông tin nghiệp vụ (AI SRI-04) kèm span nguồn."
+    elif request.query_params.get("ai_ext_reviewed"):
+        success_message = "Đã lưu xác nhận/chỉnh sửa từng trường trích xuất SRI-04."
 
     try:
         return _render_detail(
@@ -653,3 +695,418 @@ def sales_requests_amend_communication_submit(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     return RedirectResponse(url=f"/sales/requests/{code_norm}?comm_amended=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-normalize", response_class=HTMLResponse)
+def sales_requests_ai_normalize_submit(
+    request: Request,
+    request_code: str,
+    source_text: Optional[str] = Form(None),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.services.sri01_normalization_service import SRI01NormalizationService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI01NormalizationService(intake_service.db).normalize_request(
+            code_norm,
+            source_text=source_text.strip() if source_text and source_text.strip() else None,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_normalized=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-normalize/{normalization_id}/review", response_class=HTMLResponse)
+def sales_requests_ai_normalize_review_submit(
+    request: Request,
+    request_code: str,
+    normalization_id: int,
+    decision: str = Form(...),
+    final_text: Optional[str] = Form(None),
+    review_note: Optional[str] = Form(None),
+    version: int = Form(...),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.core.exceptions import ConflictError
+    from src.services.sri01_normalization_service import SRI01NormalizationService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI01NormalizationService(intake_service.db).review_normalization(
+            normalization_id,
+            decision=decision,
+            final_text=final_text,
+            review_note=review_note,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError, ConflictError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_reviewed=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-duplicates", response_class=HTMLResponse)
+def sales_requests_ai_duplicates_check_submit(
+    request: Request,
+    request_code: str,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.services.sri02_duplicate_service import SRI02DuplicateService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI02DuplicateService(intake_service.db).check_duplicates(
+            code_norm,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_dup_checked=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-duplicates/{candidate_id}/decision", response_class=HTMLResponse)
+def sales_requests_ai_duplicates_decision_submit(
+    request: Request,
+    request_code: str,
+    candidate_id: int,
+    decision: str = Form(...),
+    decision_note: Optional[str] = Form(None),
+    version: int = Form(...),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.core.exceptions import ConflictError
+    from src.services.sri02_duplicate_service import SRI02DuplicateService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI02DuplicateService(intake_service.db).record_decision(
+            candidate_id,
+            decision=decision,
+            decision_note=decision_note,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError, ConflictError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_dup_decided=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-classify", response_class=HTMLResponse)
+def sales_requests_ai_classify_submit(
+    request: Request,
+    request_code: str,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.services.sri03_classification_service import SRI03ClassificationService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI03ClassificationService(intake_service.db).classify_request(
+            code_norm,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_classified=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-classify/{classification_id}/review", response_class=HTMLResponse)
+def sales_requests_ai_classify_review_submit(
+    request: Request,
+    request_code: str,
+    classification_id: int,
+    decision: str = Form(...),
+    final_service_type: Optional[str] = Form(None),
+    final_intent: Optional[str] = Form(None),
+    final_priority: Optional[str] = Form(None),
+    review_note: Optional[str] = Form(None),
+    version: int = Form(...),
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.core.exceptions import ConflictError
+    from src.services.sri03_classification_service import SRI03ClassificationService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI03ClassificationService(intake_service.db).review_classification(
+            classification_id,
+            decision=decision,
+            final_service_type=final_service_type,
+            final_intent=final_intent,
+            final_priority=final_priority,
+            review_note=review_note,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError, ConflictError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_cls_reviewed=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-extract", response_class=HTMLResponse)
+def sales_requests_ai_extract_submit(
+    request: Request,
+    request_code: str,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.services.sri04_extraction_service import SRI04ExtractionService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI04ExtractionService(intake_service.db).extract_request(
+            code_norm,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_extracted=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-extract/{extraction_id}/review", response_class=HTMLResponse)
+async def sales_requests_ai_extract_review_submit(
+    request: Request,
+    request_code: str,
+    extraction_id: int,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.core.exceptions import ConflictError
+    from src.schemas.ai_sri04 import FieldReviewUpdate
+    from src.services.sri04_extraction_service import SRI04ExtractionService
+
+    form = await request.form()
+    decision = str(form.get("decision") or "CONFIRMED")
+    version = int(form.get("version") or 1)
+    review_note = str(form.get("review_note") or "") or None
+    field_updates = []
+    for k, v in form.items():
+        if k.startswith("field_val__"):
+            fname = k.replace("field_val__", "", 1)
+            orig = str(form.get(f"field_orig__{fname}") or "")
+            new_val = str(v)
+            st = "CORRECTED" if new_val.strip() != orig.strip() else "CONFIRMED"
+            field_updates.append(FieldReviewUpdate(field_name=fname, value=new_val, status=st))
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI04ExtractionService(intake_service.db).review_extraction(
+            extraction_id,
+            decision=decision,
+            field_updates=field_updates,
+            review_note=review_note,
+            version=version,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError, ConflictError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(url=f"/sales/requests/{code_norm}?ai_ext_reviewed=1", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/{request_code}/ai-clarify", response_class=HTMLResponse)
+async def sales_requests_ai_clarify_submit(
+    request: Request,
+    request_code: str,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.services.sri05_clarification_service import SRI05ClarificationService
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI05ClarificationService(intake_service.db).generate_clarification(
+            request_code=code_norm,
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(
+        url=f"/sales/requests/{code_norm}?clarify_generated=1",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )
+
+
+@router.post("/{request_code}/ai-clarify/{draft_id}/review", response_class=HTMLResponse)
+async def sales_requests_ai_clarify_review_submit(
+    request: Request,
+    request_code: str,
+    draft_id: int,
+    current_user: UserSession = Depends(require_role([UserRole.SAL.value])),
+    intake_service: ServiceRequestIntakeService = Depends(_get_intake_service),
+    customer_service: CustomerService = Depends(_get_customer_service),
+    assignment_service: SalesAssignmentService = Depends(_get_assignment_service),
+):
+    from src.core.exceptions import ConflictError
+    from src.schemas.ai_sri05 import ClarificationReviewInput
+    from src.services.sri05_clarification_service import SRI05ClarificationService
+
+    form = await request.form()
+    action = str(form.get("action") or "ACCEPTED")
+    version = int(form.get("version") or 1)
+    raw_rating = str(form.get("usefulness_rating") or "").strip()
+    usefulness_rating = int(raw_rating) if raw_rating.isdigit() else None
+    review_note = str(form.get("review_note") or "").strip() or None
+    final_summary = str(form.get("final_handover_summary") or "").strip() or None
+    raw_questions = str(form.get("final_questions_text") or "").strip()
+    final_questions = (
+        [line.strip() for line in raw_questions.splitlines() if line.strip()]
+        if raw_questions
+        else None
+    )
+
+    code_norm = request_code.strip().upper()
+    try:
+        SRI05ClarificationService(intake_service.db).review_clarification(
+            draft_id=draft_id,
+            payload=ClarificationReviewInput(
+                action=action,  # type: ignore[arg-type]
+                final_questions=final_questions,
+                final_handover_summary=final_summary,
+                usefulness_rating=usefulness_rating,
+                review_note=review_note,
+                version=version,
+            ),
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=current_user.role,
+        )
+    except (BusinessRuleViolationError, EntityNotFoundError, ConflictError) as exc:
+        return _render_detail(
+            request,
+            intake_service=intake_service,
+            customer_service=customer_service,
+            assignment_service=assignment_service,
+            current_user=current_user,
+            request_code=code_norm,
+            error_message=exc.message,
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    return RedirectResponse(
+        url=f"/sales/requests/{code_norm}?clarify_reviewed=1",
+        status_code=status.HTTP_303_SEE_OTHER,
+    )

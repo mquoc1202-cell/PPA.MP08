@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Trợ Lý Ngữ Cảnh Hồ Sơ (OKA-04) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">OKA-04 • TRỢ LÝ THEO NGỮ CẢNH HỒ SƠ (MỨC A0 — READ-ONLY)</span>
+            <h1 class="h3 fw-bold mb-0"><i class="bi bi-signpost-split-fill text-primary me-2"></i>Bước Tiếp Theo Hợp Lệ Là Gì?</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/knowledge" class="btn btn-outline-secondary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-arrow-left me-1"></i>Về Hỏi Đáp (OKA-01)
+            </a>
+            <span class="badge bg-dark" style="border-radius: 0 !important;">Vai trò: {{ current_user.role }}</span>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger" style="border-radius: 0 !important;">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+        <div class="card-body">
+            <form method="post" action="/knowledge/context" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Loại hồ sơ <span class="text-danger">*</span></label>
+                    <select name="entity_type" class="form-select" style="border-radius: 0 !important;">
+                        {% for et in ['ORDER', 'TRIP', 'WAREHOUSE_LOT', 'RECEIVABLE'] %}
+                        <option value="{{ et }}" {% if entity_type == et %}selected{% endif %}>{{ et }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Mã hồ sơ <span class="text-danger">*</span></label>
+                    <input type="text" name="entity_code" value="{{ entity_code }}" class="form-control" style="border-radius: 0 !important;" placeholder="VD: ORD-..., TRP-..., LOT-..." required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Trạng thái lúc mở (tùy chọn)</label>
+                    <input type="text" name="expected_status" value="{{ expected_status }}" class="form-control" style="border-radius: 0 !important;" placeholder="VD: UNASSIGNED">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100" style="border-radius: 0 !important;">
+                        <i class="bi bi-search me-1"></i>Kiểm tra
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if result %}
+        {% if result.stale_context %}
+        <div class="alert alert-warning d-flex justify-content-between align-items-center" style="border-radius: 0 !important;">
+            <div>
+                <i class="bi bi-arrow-clockwise me-2"></i><strong>{{ result.reload_message }}</strong>
+            </div>
+            <a href="/knowledge/context?entity_type={{ result.entity_type }}&entity_code={{ result.entity_code }}" class="btn btn-dark btn-sm" style="border-radius: 0 !important;">Tải lại ngay</a>
+        </div>
+        {% else %}
+        <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                <div>
+                    <strong>{{ result.entity_type }}: {{ result.entity_code }}</strong>
+                    <span class="badge bg-primary ms-2" style="border-radius: 0 !important;">{{ result.current_status }}</span>
+                </div>
+                <div class="small text-muted">Căn cứ: {{ result.citations|join(', ') }}</div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                            <div class="fw-bold small text-uppercase text-danger mb-2"><i class="bi bi-shield-lock me-1"></i>Rule cứng hệ thống (SRS)</div>
+                            <ul class="small mb-0 ps-3">
+                                {% for r in result.hard_rules %}
+                                <li class="mb-1">{{ r }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                            <div class="fw-bold small text-uppercase text-primary mb-2"><i class="bi bi-journal-text me-1"></i>Hướng dẫn vận hành (ACTIVE)</div>
+                            {% if result.operational_guidance %}
+                            <ul class="small mb-0 ps-3">
+                                {% for g in result.operational_guidance %}
+                                <li class="mb-1">{{ g }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <div class="small text-muted">Không có hướng dẫn bổ sung.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fw-bold small text-uppercase mb-2"><i class="bi bi-list-check me-1"></i>Checklist bước tiếp theo hợp lệ</div>
+                {% if result.checklist %}
+                <div class="list-group" style="border-radius: 0 !important;">
+                    {% for s in result.checklist %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center small" style="border-radius: 0 !important;">
+                        <div>
+                            <span class="badge {% if s.is_allowed_by_srs %}bg-success{% else %}bg-danger{% endif %} me-2" style="border-radius: 0 !important;">
+                                {% if s.is_allowed_by_srs %}HỢP LỆ{% else %}BỊ CHẶN{% endif %}
+                            </span>
+                            <strong>{{ s.step_title }}</strong>
+                            {% if s.target_status %}<span class="text-muted ms-1">({{ s.target_status }})</span>{% endif %}
+                        </div>
+                        {% if s.can_execute and s.action_url %}
+                        <a href="{{ s.action_url }}" class="btn btn-outline-primary btn-sm py-0 px-2" style="border-radius: 0 !important;">Đi tới thao tác</a>
+                        {% else %}
+                        <span class="badge bg-secondary" style="border-radius: 0 !important;">Chỉ tham khảo</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-muted small">Không có bước chuyển trạng thái tiếp theo.</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

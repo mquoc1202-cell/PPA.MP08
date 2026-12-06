@@ -115,6 +115,20 @@
                         </a>
                     </li>
                     {% endif %}
+                    {% if current_user %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if active_tab == 'knowledge' %}active{% endif %}"
+                            href="/knowledge">
+                            <i class="bi bi-journal-bookmark"></i> Tri Thức AI
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if active_tab == 'idp' %}active{% endif %}"
+                            href="/idp">
+                            <i class="bi bi-file-earmark-medical"></i> Chứng Từ AI
+                        </a>
+                    </li>
+                    {% endif %}
 
                     {% if current_user and current_user.has_any_role(['SAL', 'MGR']) %}
                     <li class="nav-item dropdown">
