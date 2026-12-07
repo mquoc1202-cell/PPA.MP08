@@ -122,3 +122,42 @@ def test_sri02_decision_feedback_and_metrics(db_session: Session, seed_test_user
     assert metrics.confirmed_duplicate_count == 1
     assert metrics.pending_ignored_count == 0
     assert metrics.ignored_rate == 0.0
+
+
+def test_sri02_vietnamese_accent_insensitive_matching_and_meta(db_session: Session, seed_test_users):
+    sal = seed_test_users["sal"]
+    # Different phone numbers so match depends on service_type + time + Vietnamese route/cargo tokens
+    r_accented = _mk_req(
+        db_session,
+        sal,
+        name="Công ty A",
+        phone="0901111222",
+        pickup="Kho Tân Bình",
+        dropoff="Cảng Cát Lái",
+        cargo="Hàng thùng điện máy",
+    )
+    r_unaccented = _mk_req(
+        db_session,
+        sal,
+        name="Cong ty B",
+        phone="0908888999",
+        pickup="kho tan binh",
+        dropoff="cang cat lai",
+        cargo="hang thung dien may",
+    )
+
+    svc = SRI02DuplicateService(db_session, gateway=AIGateway(provider=None))
+    res = svc.check_duplicates(
+        r_unaccented.request_code,
+        actor_user_id=sal.id,
+        actor_username=sal.username,
+        actor_role="SAL",
+    )
+    assert any(c.candidate_request_code == r_accented.request_code for c in res.candidates)
+    matched = next(c for c in res.candidates if c.candidate_request_code == r_accented.request_code)
+    assert "Địa điểm hoặc nội dung hàng hóa tương đồng" in matched.match_reasons
+
+    meta = svc.get_latest_check_meta(r_unaccented.request_code)
+    assert meta is not None
+    assert meta["interaction_code"] == res.interaction_code
+    assert meta["pipeline_version"] == "sri02-v1.0"

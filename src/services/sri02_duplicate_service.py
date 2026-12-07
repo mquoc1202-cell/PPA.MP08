@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 from zoneinfo import ZoneInfo
@@ -36,7 +37,7 @@ SCORE_THRESHOLD = 0.35
 MAX_CANDIDATES = 5
 LOOKBACK_DAYS = 30
 
-_TOKEN_RE = re.compile(r"[0-9a-zA-ZÀ-ỹ]+")
+_TOKEN_RE = re.compile(r"[0-9a-zA-Z]+")
 
 _GEMINI_SRI02_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -106,8 +107,16 @@ class SRI02DuplicateService:
         return f"{base} {extra}".strip()
 
     @staticmethod
-    def _tokenize(text: str) -> Set[str]:
-        return {t.lower() for t in _TOKEN_RE.findall(text or "") if len(t) >= 2}
+    def _fold_vietnamese_accents(text: str) -> str:
+        """Normalize accented and unaccented Vietnamese text to ASCII base letters for matching."""
+        nfd = unicodedata.normalize("NFD", text or "")
+        stripped = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+        return stripped.replace("đ", "d").replace("Đ", "D")
+
+    @classmethod
+    def _tokenize(cls, text: str) -> Set[str]:
+        folded = cls._fold_vietnamese_accents(text)
+        return {t.lower() for t in _TOKEN_RE.findall(folded) if len(t) >= 2}
 
     def _score_pair(
         self, src: ServiceRequest, src_tokens: Set[str], cand: ServiceRequest
@@ -192,6 +201,23 @@ class SRI02DuplicateService:
                 items.append(self._to_candidate_item(r, cand))
         return items
 
+    def get_latest_check_meta(self, request_code: str) -> Optional[Dict[str, Any]]:
+        """Return latest SRI-02 execution metadata for UI status badges."""
+        log_row = self.repo.get_latest_interaction_for_entity(
+            use_case_code="SRI-02", entity_code=request_code
+        )
+        if not log_row:
+            return None
+        return {
+            "interaction_code": log_row.interaction_code,
+            "model_name": log_row.model_name,
+            "pipeline_version": log_row.pipeline_version,
+            "used_fallback": bool(log_row.used_fallback),
+            "status": log_row.status,
+            "latency_ms": int(log_row.latency_ms or 0),
+            "created_at_display": self._format_hcm(log_row.created_at) or "",
+        }
+
     def check_duplicates(
         self,
         request_code: str,
@@ -235,15 +261,19 @@ class SRI02DuplicateService:
         top_k = scored[:MAX_CANDIDATES]
 
         # Run through AI Foundation Gateway (supports SRI02_ENABLED kill switch & optional Gemini explanation)
-        summary_lines = [
-            f"{c.request_code}: {c.service_type} | score={sc} | {'; '.join(rs)}"
-            for c, sc, rs in top_k
-        ]
+        src_summary = self.gateway.minimize_pii_for_log(src_text, max_len=160)
+        summary_lines = [f"Yêu cầu nguồn {src.request_code} ({src.service_type}): {src_summary}"] if top_k else []
+        for c, sc, rs in top_k:
+            cand_summary = self.gateway.minimize_pii_for_log(self._effective_text(c), max_len=160)
+            summary_lines.append(
+                f"{c.request_code}: {c.service_type} | score={sc} | {'; '.join(rs)} | nội dung={cand_summary}"
+            )
         gw_res = self.gateway.run_structured(
             use_case_code="SRI-02",
             system_instruction=(
-                "Bạn là trợ lý SRI-02 phân tích lý do trùng/liên quan giữa các yêu cầu dịch vụ vận tải. "
-                "Chỉ giải thích ngắn gọn lý do khớp từ dữ liệu được cung cấp, không tự gộp hồ sơ."
+                "Bạn là trợ lý SRI-02 phân tích lý do trùng/liên quan giữa các yêu cầu dịch vụ vận tải tiếng Việt. "
+                "Dựa vào dữ liệu được cung cấp (có thể có dấu hoặc không dấu), chỉ giải thích ngắn gọn bằng tiếng Việt "
+                "lý do khớp về tuyến đường, hàng hóa hoặc thông tin liên hệ cho từng mã ứng viên, tuyệt đối không tự gộp hồ sơ."
             ),
             user_data="\n".join(summary_lines) if summary_lines else "Không có ứng viên nghi trùng.",
             response_schema=_GEMINI_SRI02_SCHEMA,

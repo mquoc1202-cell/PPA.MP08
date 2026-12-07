@@ -57,7 +57,7 @@ class Settings(BaseModel):
     )
     # Stage 2 AI Configuration (00_Overall_Proposal.pdf)
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     AI_ENABLED: bool = os.getenv("AI_ENABLED", "true").lower() in ("1", "true", "yes")
     SRI01_ENABLED: bool = os.getenv("SRI01_ENABLED", "true").lower() in ("1", "true", "yes")
     SRI02_ENABLED: bool = os.getenv("SRI02_ENABLED", "true").lower() in ("1", "true", "yes")

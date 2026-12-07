@@ -459,21 +459,16 @@ class SRI05ClarificationService:
             interaction_code=self.repo.generate_interaction_code(),
             use_case_code="SRI-05",
             entity_type="SERVICE_REQUEST",
-            entity_id=req.id,
-            actor_user_id=actor_user_id,
-            actor_username=actor_username,
-            actor_role=actor_role,
+            entity_code=req.request_code,
             model_name=gw_res.model_name,
             pipeline_version=PIPELINE_VERSION,
             used_fallback=gw_res.used_fallback,
-            execution_status=gw_res.status,
+            status=gw_res.status,
             latency_ms=gw_res.latency_ms,
             input_summary=self.gateway.minimize_pii_for_log(user_payload),
-            output_summary=self.gateway.minimize_pii_for_log(
-                f"questions={len(final_questions)}, missing={len(missing_fields)}"
-            ),
             error_code=gw_res.error_code,
-            prompt_injection_detected=gw_res.prompt_injection_detected,
+            actor_user_id=actor_user_id,
+            actor_username=actor_username,
         )
         self.repo.create_interaction_log(log_obj)
 

@@ -46,7 +46,7 @@ _AMBIGUOUS_PHRASES = [
 
 _CODE_RE = re.compile(r"\b(?:REQ|ORD|QUO|LOT|TRP|RNT|GRN|GIN|PAY)-\d{8}-[A-Z0-9]{4,8}\b")
 _PLATE_RE = re.compile(r"\b\d{2}[A-Z]{1,2}-?\d{3}\.?\d{2}\b")
-_MONEY_RE = re.compile(r"\b\d[\d.,]*\s*(?:đồng|vnd|đ|tr|triệu)\b", re.IGNORECASE)
+_MONEY_RE = re.compile(r"\b\d[\d.,]*\s*(?:đồng|dong|vnd|đ|tr|triệu|trieu)\b", re.IGNORECASE)
 
 _GEMINI_SRI01_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -167,14 +167,23 @@ class SRI01NormalizationService:
         return text, warnings
 
     @staticmethod
-    def _extract_critical_tokens(text: str) -> Dict[str, List[str]]:
+    def _normalize_money_token(raw: str) -> str:
+        """Fold unaccented Vietnamese currency words so accent restoration preserves money identity."""
+        s = " ".join((raw or "").strip().lower().split())
+        s = re.sub(r"^(\d[\d.,]*)\s*(.+)$", r"\1 \2", s)
+        s = re.sub(r"\btrieu\b", "triệu", s)
+        s = re.sub(r"\bdong\b", "đồng", s)
+        return s
+
+    @classmethod
+    def _extract_critical_tokens(cls, text: str) -> Dict[str, List[str]]:
         phones = [re.sub(r"\D", "", m.group(0)) for m in _PHONE_RE.finditer(text or "")]
         phones = [("0" + p[2:] if p.startswith("84") and len(p) >= 10 else p) for p in phones]
         return {
             "codes": sorted(_CODE_RE.findall(text or "")),
             "plates": sorted(_PLATE_RE.findall(text or "")),
             "phones": sorted(set(phones)),
-            "money": sorted(m.group(0).strip().lower() for m in _MONEY_RE.finditer(text or "")),
+            "money": sorted(cls._normalize_money_token(m.group(0)) for m in _MONEY_RE.finditer(text or "")),
         }
 
     @classmethod

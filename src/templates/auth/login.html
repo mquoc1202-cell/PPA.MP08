@@ -233,11 +233,11 @@
                   id="roleCardDsp"
                   onclick="selectRole('dsp_user', 'password123', 'roleCardDsp')"
                   style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
-                  title="Điều phối viên: Toàn quyền gán xe, tài xế, xử lý sự cố"
+                  title="Điều phối viên: Đội xe, tài xế, điều phối chuyến & thuê xe"
                 >
                   <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">DSP</span>
                   <div class="fw-bold text-dark small" style="font-size: 0.72rem;">ĐIỀU PHỐI</div>
-                  <div class="text-muted" style="font-size: 0.65rem;">Toàn quyền</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">dsp_user</div>
                 </div>
               </div>
 
@@ -248,11 +248,41 @@
                   id="roleCardSal"
                   onclick="selectRole('sal_user', 'password123', 'roleCardSal')"
                   style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
-                  title="Kinh doanh: Xem danh sách, tra cứu cước phí"
+                  title="Kinh doanh: Khách hàng, yêu cầu, báo giá, đơn hàng & AI SRI"
                 >
                   <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">SAL</span>
                   <div class="fw-bold text-dark small" style="font-size: 0.72rem;">KINH DOANH</div>
-                  <div class="text-muted" style="font-size: 0.65rem;">Chỉ xem giá</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">sal_user</div>
+                </div>
+              </div>
+
+              <!-- WHS Role Card -->
+              <div class="col-4">
+                <div 
+                  class="p-2 border role-select-card h-100 text-center bg-white" 
+                  id="roleCardWhs"
+                  onclick="selectRole('whs_user', 'password123', 'roleCardWhs')"
+                  style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
+                  title="Nhân viên kho: Lô hàng, phiếu nhập/xuất, tồn kho & điều chỉnh"
+                >
+                  <span class="badge bg-success-subtle text-success border border-success-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">WHS</span>
+                  <div class="fw-bold text-dark small" style="font-size: 0.72rem;">KHO BÃI</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">whs_user</div>
+                </div>
+              </div>
+
+              <!-- FIN Role Card -->
+              <div class="col-4">
+                <div 
+                  class="p-2 border role-select-card h-100 text-center bg-white" 
+                  id="roleCardFin"
+                  onclick="selectRole('fin_user', 'password123', 'roleCardFin')"
+                  style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
+                  title="Tài chính: Khoản phải thu, ghi nhận thu tiền & đảo giao dịch"
+                >
+                  <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">FIN</span>
+                  <div class="fw-bold text-dark small" style="font-size: 0.72rem;">TÀI CHÍNH</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">fin_user</div>
                 </div>
               </div>
 
@@ -263,11 +293,26 @@
                   id="roleCardMgr"
                   onclick="selectRole('mgr_user', 'password123', 'roleCardMgr')"
                   style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
-                  title="Quản lý: Báo cáo tổng thể, giám sát nguồn lực"
+                  title="Quản lý: Dashboard, duyệt phụ phí, hủy đơn & báo cáo"
                 >
                   <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">MGR</span>
                   <div class="fw-bold text-dark small" style="font-size: 0.72rem;">QUẢN LÝ</div>
-                  <div class="text-muted" style="font-size: 0.65rem;">Giám sát chung</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">mgr_user</div>
+                </div>
+              </div>
+
+              <!-- ADM Role Card -->
+              <div class="col-4">
+                <div 
+                  class="p-2 border role-select-card h-100 text-center bg-white" 
+                  id="roleCardAdm"
+                  onclick="selectRole('adm_user', 'password123', 'roleCardAdm')"
+                  style="cursor: pointer; border-radius: 0 !important; border-color: #e2e8f0; transition: all 0.2s;"
+                  title="Quản trị hệ thống: Tài khoản, phân quyền, danh mục & CMS"
+                >
+                  <span class="badge bg-dark-subtle text-dark border border-dark-subtle d-block mb-1" style="border-radius: 0; font-size: 0.7rem;">ADM</span>
+                  <div class="fw-bold text-dark small" style="font-size: 0.72rem;">QUẢN TRỊ</div>
+                  <div class="text-muted" style="font-size: 0.65rem;">adm_user</div>
                 </div>
               </div>
             </div>
@@ -391,7 +436,7 @@ function selectRole(username, password, cardId) {
   }
 
   // Active border toggle
-  ['roleCardDsp', 'roleCardSal', 'roleCardMgr'].forEach(id => {
+  ['roleCardDsp', 'roleCardSal', 'roleCardWhs', 'roleCardFin', 'roleCardMgr', 'roleCardAdm'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.remove('border-primary', 'bg-light');
