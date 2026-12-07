@@ -10,6 +10,10 @@
             <h1 class="h3 fw-bold mt-1 mb-0">Hồ Sơ Lô Kho: {{ detail.lot_code }}</h1>
         </div>
         <div class="d-flex align-items-center gap-2">
+            {% set oka04_entity_type = 'WAREHOUSE_LOT' %}
+            {% set oka04_entity_code = detail.lot_code %}
+            {% set oka04_expected_status = detail.status %}
+            {% include "partials/oka04_assistant.html" %}
             {% if current_user.role == 'WHS' and detail.status == 'IN_STORAGE' %}
             <a href="/warehouse-lots/{{ detail.lot_code }}/close" class="btn btn-warning rounded-0 btn-sm fw-semibold">
                 <i class="bi bi-check2-square me-1"></i> Kết thúc dịch vụ kho

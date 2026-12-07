@@ -1,0 +1,170 @@
+{% if current_user %}
+<button type="button"
+    class="btn btn-primary btn-sm rounded-0 fw-semibold"
+    onclick="openOka04Assistant()"
+    title="Hỏi trợ lý ngữ cảnh OKA-04: Bước tiếp theo hợp lệ là gì?">
+    <i class="bi bi-signpost-split me-1"></i> Hỏi bước tiếp theo (OKA-04)
+</button>
+
+<div class="offcanvas offcanvas-end" tabindex="-1" id="oka04Offcanvas" aria-labelledby="oka04OffcanvasLabel" style="width: 480px; max-width: 95vw;">
+    <div class="offcanvas-header border-bottom" style="background-color: #1a2129; color: #ffffff;">
+        <div>
+            <div class="small text-primary fw-semibold text-uppercase" style="letter-spacing: 0.06em;">OKA-04 • Mức A0 (Read-only)</div>
+            <h5 class="offcanvas-title fw-bold mb-0" id="oka04OffcanvasLabel">
+                <i class="bi bi-signpost-split-fill text-primary me-1"></i> Trợ Lý Ngữ Cảnh Hồ Sơ
+            </h5>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+    </div>
+    <div class="offcanvas-body" id="oka04OffcanvasBody">
+        <div class="text-center py-4 text-muted small">
+            <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+            <div>Đang kiểm tra ngữ cảnh hồ sơ...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const oka04Ctx = {
+        entity_type: {{ oka04_entity_type | tojson }},
+        entity_code: {{ oka04_entity_code | tojson }},
+        expected_status: {{ oka04_expected_status | tojson }}
+    };
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+    }
+
+    function renderError(body, msg) {
+        body.replaceChildren();
+        const box = el("div", "alert alert-danger rounded-0 small");
+        box.appendChild(el("i", "bi bi-exclamation-triangle me-2"));
+        box.appendChild(document.createTextNode(msg || "Không thể tải gợi ý từ OKA-04."));
+        body.appendChild(box);
+    }
+
+    function renderResult(body, data) {
+        body.replaceChildren();
+
+        if (data.stale_context) {
+            const warn = el("div", "alert alert-warning rounded-0 small");
+            const msgWrap = el("div", "mb-2 fw-semibold");
+            msgWrap.appendChild(el("i", "bi bi-arrow-clockwise me-1"));
+            msgWrap.appendChild(document.createTextNode(data.reload_message || "Dữ liệu hồ sơ đã thay đổi, vui lòng tải lại trang."));
+            warn.appendChild(msgWrap);
+            const btn = el("button", "btn btn-dark btn-sm rounded-0", "Tải lại trang ngay");
+            btn.type = "button";
+            btn.onclick = function () { window.location.reload(); };
+            warn.appendChild(btn);
+            body.appendChild(warn);
+            return;
+        }
+
+        const header = el("div", "d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom");
+        const left = el("div");
+        left.appendChild(el("strong", "me-2", data.entity_type + ": " + data.entity_code));
+        left.appendChild(el("span", "badge bg-primary rounded-0", data.current_status));
+        header.appendChild(left);
+        if (data.citations && data.citations.length) {
+            header.appendChild(el("div", "small text-muted", "Căn cứ: " + data.citations.join(", ")));
+        }
+        body.appendChild(header);
+
+        const rulesBox = el("div", "p-3 border bg-light mb-3 rounded-0");
+        const rulesTitle = el("div", "fw-bold small text-uppercase text-danger mb-2");
+        rulesTitle.appendChild(el("i", "bi bi-shield-lock me-1"));
+        rulesTitle.appendChild(document.createTextNode("Rule cứng hệ thống (SRS)"));
+        rulesBox.appendChild(rulesTitle);
+        const rulesUl = el("ul", "small mb-0 ps-3");
+        (data.hard_rules || []).forEach(function (r) {
+            rulesUl.appendChild(el("li", "mb-1", r));
+        });
+        rulesBox.appendChild(rulesUl);
+        body.appendChild(rulesBox);
+
+        const guideBox = el("div", "p-3 border bg-light mb-3 rounded-0");
+        const guideTitle = el("div", "fw-bold small text-uppercase text-primary mb-2");
+        guideTitle.appendChild(el("i", "bi bi-journal-text me-1"));
+        guideTitle.appendChild(document.createTextNode("Hướng dẫn vận hành (ACTIVE)"));
+        guideBox.appendChild(guideTitle);
+        if (data.operational_guidance && data.operational_guidance.length) {
+            const guideUl = el("ul", "small mb-0 ps-3");
+            data.operational_guidance.forEach(function (g) {
+                guideUl.appendChild(el("li", "mb-1", g));
+            });
+            guideBox.appendChild(guideUl);
+        } else {
+            guideBox.appendChild(el("div", "small text-muted", "Không có hướng dẫn bổ sung."));
+        }
+        body.appendChild(guideBox);
+
+        const chkTitle = el("div", "fw-bold small text-uppercase mb-2");
+        chkTitle.appendChild(el("i", "bi bi-list-check me-1"));
+        chkTitle.appendChild(document.createTextNode("Checklist bước tiếp theo hợp lệ"));
+        body.appendChild(chkTitle);
+
+        if (data.checklist && data.checklist.length) {
+            const list = el("div", "list-group rounded-0");
+            data.checklist.forEach(function (s) {
+                const item = el("div", "list-group-item d-flex justify-content-between align-items-center gap-2 small rounded-0");
+                const info = el("div");
+                info.appendChild(el("span", "badge rounded-0 me-2 " + (s.is_allowed_by_srs ? "bg-success" : "bg-danger"), s.is_allowed_by_srs ? "HỢP LỆ" : "BỊ CHẶN"));
+                info.appendChild(el("strong", "", s.step_title));
+                if (s.target_status) {
+                    info.appendChild(el("span", "text-muted ms-1", "(" + s.target_status + ")"));
+                }
+                item.appendChild(info);
+
+                if (s.can_execute && s.action_url) {
+                    const link = el("a", "btn btn-outline-primary btn-sm py-0 px-2 rounded-0 text-nowrap", "Đi tới thao tác");
+                    link.href = s.action_url;
+                    item.appendChild(link);
+                } else {
+                    item.appendChild(el("span", "badge bg-secondary rounded-0 text-nowrap", "Chỉ tham khảo"));
+                }
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+        } else {
+            body.appendChild(el("div", "text-muted small", "Không có bước chuyển trạng thái tiếp theo."));
+        }
+    }
+
+    window.openOka04Assistant = async function () {
+        const panel = document.getElementById("oka04Offcanvas");
+        const body = document.getElementById("oka04OffcanvasBody");
+        if (!panel || !body || !window.bootstrap) return;
+
+        body.replaceChildren();
+        const loading = el("div", "text-center py-4 text-muted small");
+        loading.appendChild(el("div", "spinner-border spinner-border-sm text-primary mb-2"));
+        loading.appendChild(el("div", "", "Đang kiểm tra ngữ cảnh hồ sơ..."));
+        body.appendChild(loading);
+
+        const oc = bootstrap.Offcanvas.getOrCreateInstance(panel);
+        oc.show();
+
+        try {
+            const resp = await fetch("/api/v1/ai/oka-04/next-step", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify(oka04Ctx)
+            });
+            const payload = await resp.json();
+            if (!resp.ok || !payload.success || !payload.data) {
+                renderError(body, (payload && payload.error && payload.error.message) || "Không thể kiểm tra ngữ cảnh hồ sơ.");
+                return;
+            }
+            renderResult(body, payload.data);
+        } catch (err) {
+            renderError(body, "Lỗi kết nối tới trợ lý OKA-04, vui lòng thử lại.");
+        }
+    };
+})();
+</script>
+{% endif %}

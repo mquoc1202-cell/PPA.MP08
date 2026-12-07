@@ -239,3 +239,44 @@ def test_sri05_review_optimistic_lock_and_kill_switch(
             actor_username=sal.username,
             actor_role="SAL",
         )
+
+
+def test_sri05_inline_conflict_invalid_phone_and_weight_mismatch(
+    db_session: Session, seed_test_users
+):
+    from src.models.service_request import ServiceRequest
+
+    sal = seed_test_users["sal"]
+    future_pickup = (datetime.now(HCM_TZ) + timedelta(hours=36)).strftime("%Y-%m-%dT%H:%M")
+    req = ServiceRequestIntakeService(db_session).create_internal_request(
+        {
+            "service_type": "FREIGHT",
+            "customer_name": "Công ty ABCD",
+            "contact_name": "Quân",
+            "phone": "0909123456",
+            "pickup_location": "Thanh Hoa",
+            "dropoff_location": "Ha Noi",
+            "cargo_description": "Hàng đông lạnh",
+            "estimated_weight_kg": 300,
+            "expected_pickup_time": future_pickup,
+            "notes": "Can gui gap 3 tan hang",
+        },
+        actor_user_id=sal.id,
+        actor_username=sal.username,
+    )
+    # Simulate an 8-digit phone stored on the request
+    row = db_session.query(ServiceRequest).filter(ServiceRequest.id == req.id).first()
+    row.phone_raw = "09821344"
+    row.phone_normalized = "09821344"
+    db_session.commit()
+
+    draft = SRI05ClarificationService(db_session).generate_clarification(
+        request_code=req.request_code,
+        actor_user_id=sal.id,
+        actor_username=sal.username,
+        actor_role="SAL",
+    )
+    assert len(draft.conflict_items) == 2
+    assert any("09821344" in c for c in draft.conflict_items)
+    assert any("3 tấn" in c and "300" in c for c in draft.conflict_items)
+    assert len(draft.questions) == 2
