@@ -1,5 +1,25 @@
 import os
+from pathlib import Path
 from pydantic import BaseModel
+
+
+def _load_dotenv_file() -> None:
+    """Load key=value pairs from project .env without overriding existing environment variables."""
+    env_path = Path(__file__).resolve().parents[2] / ".env"
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
+_load_dotenv_file()
 
 class Settings(BaseModel):
     PROJECT_NAME: str = "Freight Transportation Management System"
@@ -31,5 +51,25 @@ class Settings(BaseModel):
         "PAYMENT_EVIDENCE_UPLOAD_DIR",
         os.path.join("storage", "payment_evidence"),
     )
+    IDP_UPLOAD_DIR: str = os.getenv(
+        "IDP_UPLOAD_DIR",
+        os.path.join("storage", "idp_documents"),
+    )
+    # Stage 2 AI Configuration (00_Overall_Proposal.pdf)
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    AI_ENABLED: bool = os.getenv("AI_ENABLED", "true").lower() in ("1", "true", "yes")
+    SRI01_ENABLED: bool = os.getenv("SRI01_ENABLED", "true").lower() in ("1", "true", "yes")
+    SRI02_ENABLED: bool = os.getenv("SRI02_ENABLED", "true").lower() in ("1", "true", "yes")
+    SRI03_ENABLED: bool = os.getenv("SRI03_ENABLED", "true").lower() in ("1", "true", "yes")
+    SRI04_ENABLED: bool = os.getenv("SRI04_ENABLED", "true").lower() in ("1", "true", "yes")
+    SRI05_ENABLED: bool = os.getenv("SRI05_ENABLED", "true").lower() in ("1", "true", "yes")
+    OKA01_ENABLED: bool = os.getenv("OKA01_ENABLED", "true").lower() in ("1", "true", "yes")
+    OKA02_ENABLED: bool = os.getenv("OKA02_ENABLED", "true").lower() in ("1", "true", "yes")
+    OKA04_ENABLED: bool = os.getenv("OKA04_ENABLED", "true").lower() in ("1", "true", "yes")
+    IDP01_ENABLED: bool = os.getenv("IDP01_ENABLED", "true").lower() in ("1", "true", "yes")
+    IDP02_ENABLED: bool = os.getenv("IDP02_ENABLED", "true").lower() in ("1", "true", "yes")
+    IDP04_ENABLED: bool = os.getenv("IDP04_ENABLED", "true").lower() in ("1", "true", "yes")
+    AI_TIMEOUT_SECONDS: int = int(os.getenv("AI_TIMEOUT_SECONDS", "8"))
 
 settings = Settings()

@@ -629,6 +629,485 @@
 {% endfor %}
 {% endif %}
 
+<!-- SRI-01: AI Foundation & Vietnamese Normalization Side-by-Side Card -->
+<div class="card border shadow-sm mb-4" style="border-radius: 0 !important;">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-magic text-primary me-2"></i>Chuẩn Hóa Nội Dung Tiếng Việt (AI SRI-01)
+            </h2>
+            <small class="text-muted">Xem song song bản gốc &amp; bản chuẩn hóa (không ghi đè bằng chứng gốc, mức tự động A1)</small>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-normalize" class="d-flex gap-2 align-items-center">
+            <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-stars me-1"></i> Chuẩn hóa nội dung (AI)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if latest_normalization %}
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="badge {% if latest_normalization.used_fallback %}bg-warning text-dark{% else %}bg-primary{% endif %}" style="border-radius: 0 !important;">
+                <i class="bi bi-cpu me-1"></i>{{ latest_normalization.model_name }}{% if latest_normalization.used_fallback %} (Rule Fallback){% endif %}
+            </span>
+            <span class="badge bg-secondary" style="border-radius: 0 !important;">{{ latest_normalization.pipeline_version }}</span>
+            <span class="badge {% if latest_normalization.review_status == 'ACCEPTED' %}bg-success{% elif latest_normalization.review_status == 'EDITED' %}bg-info text-dark{% elif latest_normalization.review_status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">
+                {{ latest_normalization.review_status }}
+            </span>
+            <small class="text-muted ms-auto">Độ trễ: {{ latest_normalization.latency_ms }} ms • {{ latest_normalization.created_at_display }}</small>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                    <div class="small fw-bold text-muted mb-1">NỘI DUNG GỐC (KHÔNG ĐỔI)</div>
+                    <div class="small" style="white-space: pre-wrap;">{{ latest_normalization.original_text }}</div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 border bg-white h-100" style="border-radius: 0 !important;">
+                    <div class="small fw-bold text-primary mb-1">BẢN CHUẨN HÓA ĐỀ XUẤT</div>
+                    <div class="small" style="white-space: pre-wrap;">{{ latest_normalization.final_text or latest_normalization.normalized_text }}</div>
+                </div>
+            </div>
+        </div>
+
+        {% if latest_normalization.changes %}
+        <div class="mb-3">
+            <div class="small fw-bold mb-1"><i class="bi bi-arrow-left-right me-1"></i>Các đoạn đã thay đổi:</div>
+            <div class="d-flex flex-wrap gap-2">
+                {% for ch in latest_normalization.changes %}
+                <span class="badge bg-light text-dark border" style="border-radius: 0 !important;">
+                    <del class="text-danger">{{ ch.before }}</del> <i class="bi bi-arrow-right mx-1"></i> <strong class="text-success">{{ ch.after }}</strong>
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if latest_normalization.warnings %}
+        <div class="alert alert-warning py-2 px-3 small mb-3" style="border-radius: 0 !important;">
+            <strong><i class="bi bi-exclamation-triangle me-1"></i>Cảnh báo mơ hồ / toàn vẹn:</strong>
+            <ul class="mb-0 ps-3">
+                {% for w in latest_normalization.warnings %}
+                <li>{{ w }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if current_user.role == 'SAL' and latest_normalization.review_status == 'PENDING_REVIEW' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-normalize/{{ latest_normalization.id }}/review" class="border-top pt-3">
+            <input type="hidden" name="version" value="{{ latest_normalization.version }}">
+            <div class="mb-2">
+                <label class="form-label small fw-semibold">Chỉnh sửa nội dung (chỉ bắt buộc khi chọn "Sửa &amp; Lưu")</label>
+                <textarea class="form-control form-control-sm" name="final_text" rows="2" style="border-radius: 0 !important;">{{ latest_normalization.normalized_text }}</textarea>
+            </div>
+            <div class="mb-2">
+                <label class="form-label small fw-semibold">Ghi chú rà soát / lý do từ chối (tùy chọn)</label>
+                <input type="text" class="form-control form-control-sm" name="review_note" maxlength="500" style="border-radius: 0 !important;" placeholder="Nhập nhận xét cho lần đánh giá này...">
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="decision" value="ACCEPTED" class="btn btn-success btn-sm" style="border-radius: 0 !important;">
+                    <i class="bi bi-check-lg me-1"></i>Chấp nhận
+                </button>
+                <button type="submit" name="decision" value="EDITED" class="btn btn-primary btn-sm" style="border-radius: 0 !important;">
+                    <i class="bi bi-pencil-square me-1"></i>Sửa &amp; Lưu
+                </button>
+                <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm" style="border-radius: 0 !important;">
+                    <i class="bi bi-x-lg me-1"></i>Từ chối
+                </button>
+            </div>
+        </form>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-3 text-muted small">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>Chưa có bản chuẩn hóa AI nào cho yêu cầu này.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- SRI-02: Duplicate & Related Request Detection Card -->
+<div class="card border shadow-sm mb-4" style="border-radius: 0 !important;">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-intersect text-primary me-2"></i>Phát Hiện Yêu Cầu Trùng Hoặc Liên Quan (AI SRI-02)
+            </h2>
+            <small class="text-muted">Hiển thị tối đa 5 ứng viên kèm lý do khớp • Tuyệt đối không tự gộp hồ sơ</small>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-duplicates">
+            <button type="submit" class="btn btn-outline-primary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-search me-1"></i> Kiểm tra trùng (AI)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body p-0">
+        {% if latest_duplicates %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Mã yêu cầu ứng viên</th>
+                        <th>Khách hàng / Liên hệ</th>
+                        <th>Điểm khớp</th>
+                        <th>Lý do khớp</th>
+                        <th>Trạng thái xử lý</th>
+                        <th class="text-end pe-3">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cand in latest_duplicates %}
+                    <tr>
+                        <td class="ps-3 fw-bold">
+                            <a href="/sales/requests/{{ cand.candidate_request_code }}" class="text-decoration-none">{{ cand.candidate_request_code }}</a>
+                            <div class="text-muted fw-normal">{{ cand.candidate_service_type }} • {{ cand.candidate_status }}</div>
+                        </td>
+                        <td>
+                            <div>{{ cand.candidate_customer_name }}</div>
+                            <small class="text-muted">{{ cand.candidate_phone }}</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary" style="border-radius: 0 !important;">{{ (cand.similarity_score * 100)|round|int }}%</span>
+                        </td>
+                        <td>
+                            <ul class="mb-0 ps-3">
+                                {% for r in cand.match_reasons %}
+                                <li>{{ r }}</li>
+                                {% endfor %}
+                            </ul>
+                        </td>
+                        <td>
+                            <span class="badge {% if cand.decision_status == 'CONFIRMED_DUPLICATE' %}bg-danger{% elif cand.decision_status == 'LINKED_FOLLOWUP' %}bg-info text-dark{% elif cand.decision_status == 'NOT_DUPLICATE' %}bg-secondary{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">
+                                {{ cand.decision_status }}
+                            </span>
+                            {% if cand.decision_note %}
+                            <div class="text-muted mt-1">{{ cand.decision_note }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-3">
+                            {% if current_user.role == 'SAL' and cand.decision_status == 'PENDING' %}
+                            <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-duplicates/{{ cand.id }}/decision" class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                <input type="hidden" name="version" value="{{ cand.version }}">
+                                <button type="submit" name="decision" value="CONFIRMED_DUPLICATE" class="btn btn-danger btn-sm" style="border-radius: 0 !important;">Xác nhận trùng</button>
+                                <button type="submit" name="decision" value="LINKED_FOLLOWUP" class="btn btn-info btn-sm text-dark" style="border-radius: 0 !important;">Liên kết bổ sung</button>
+                                <button type="submit" name="decision" value="NOT_DUPLICATE" class="btn btn-outline-secondary btn-sm" style="border-radius: 0 !important;">Không trùng</button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted">{{ cand.decided_by_username or '—' }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted small">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>Chưa phát hiện yêu cầu trùng hoặc liên quan nào.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- SRI-03: Service Type, Intent & Priority Classification Card -->
+<div class="card border shadow-sm mb-4" style="border-radius: 0 !important;">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-tags text-primary me-2"></i>Phân Loại Dịch Vụ, Ý Định &amp; Ưu Tiên (AI SRI-03)
+            </h2>
+            <small class="text-muted">Đề xuất nhãn + dấu hiệu minh bạch • SAL xác nhận A1 trước khi áp dụng</small>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-classify">
+            <button type="submit" class="btn btn-outline-primary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-diagram-3 me-1"></i> Phân loại (AI)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if latest_classification %}
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <span class="badge bg-primary" style="border-radius: 0 !important;">Dịch vụ: {{ latest_classification.final_service_type or latest_classification.predicted_service_type }}</span>
+            <span class="badge bg-info text-dark" style="border-radius: 0 !important;">Ý định: {{ latest_classification.final_intent or latest_classification.predicted_intent }}</span>
+            <span class="badge {% if (latest_classification.final_priority or latest_classification.predicted_priority) == 'URGENT' %}bg-danger{% elif (latest_classification.final_priority or latest_classification.predicted_priority) == 'HIGH' %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="border-radius: 0 !important;">Ưu tiên: {{ latest_classification.final_priority or latest_classification.predicted_priority }}</span>
+            <span class="badge bg-light text-dark border" style="border-radius: 0 !important;">Tin cậy: {{ (latest_classification.confidence_score * 100)|round|int }}%</span>
+            <span class="badge {% if latest_classification.review_status == 'ACCEPTED' %}bg-success{% elif latest_classification.review_status == 'EDITED' %}bg-info text-dark{% elif latest_classification.review_status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">{{ latest_classification.review_status }}</span>
+            <small class="text-muted ms-auto">{{ latest_classification.model_name }} • {{ latest_classification.latency_ms }} ms</small>
+        </div>
+
+        {% if latest_classification.signals %}
+        <div class="mb-3 small">
+            <div class="fw-bold mb-1"><i class="bi bi-lightbulb me-1"></i>Dấu hiệu chính:</div>
+            <ul class="mb-0 ps-3">
+                {% for sig in latest_classification.signals %}
+                <li>{{ sig }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if current_user.role == 'SAL' and latest_classification.review_status == 'PENDING_REVIEW' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-classify/{{ latest_classification.id }}/review" class="border-top pt-3">
+            <input type="hidden" name="version" value="{{ latest_classification.version }}">
+            <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Dịch vụ xác nhận</label>
+                    <select name="final_service_type" class="form-select form-select-sm" style="border-radius: 0 !important;">
+                        {% for opt in ['FREIGHT', 'RENTAL', 'WAREHOUSE', 'INSUFFICIENT_INFO'] %}
+                        <option value="{{ opt }}" {% if latest_classification.predicted_service_type == opt %}selected{% endif %}>{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Ý định xác nhận</label>
+                    <select name="final_intent" class="form-select form-select-sm" style="border-radius: 0 !important;">
+                        {% for opt in ['INQUIRY', 'QUOTE_REQUEST', 'CHANGE_REQUEST', 'COMPLAINT', 'INSUFFICIENT_INFO'] %}
+                        <option value="{{ opt }}" {% if latest_classification.predicted_intent == opt %}selected{% endif %}>{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Ưu tiên xác nhận</label>
+                    <select name="final_priority" class="form-select form-select-sm" style="border-radius: 0 !important;">
+                        {% for opt in ['LOW', 'NORMAL', 'HIGH', 'URGENT'] %}
+                        <option value="{{ opt }}" {% if latest_classification.predicted_priority == opt %}selected{% endif %}>{{ opt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="mb-2">
+                <input type="text" class="form-control form-control-sm" name="review_note" maxlength="500" style="border-radius: 0 !important;" placeholder="Ghi chú xác nhận / lý do điều chỉnh (tùy chọn)...">
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="decision" value="ACCEPTED" class="btn btn-success btn-sm" style="border-radius: 0 !important;"><i class="bi bi-check-lg me-1"></i>Chấp nhận</button>
+                <button type="submit" name="decision" value="EDITED" class="btn btn-primary btn-sm" style="border-radius: 0 !important;"><i class="bi bi-pencil-square me-1"></i>Sửa nhãn &amp; Lưu</button>
+                <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm" style="border-radius: 0 !important;"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+            </div>
+        </form>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-3 text-muted small">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>Chưa có kết quả phân loại AI nào cho yêu cầu này.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- SRI-04: Structured Business Information Extraction Card -->
+<div class="card border shadow-sm mb-4" style="border-radius: 0 !important;">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0">
+                <i class="bi bi-card-checklist text-primary me-2"></i>Trích Xuất Thông Tin Nghiệp Vụ (AI SRI-04)
+            </h2>
+            <small class="text-muted">Trích xuất theo dịch vụ {{ detail.service_type }} • Giữ span nguồn, độ tin cậy &amp; kiểm tra rule Stage 1</small>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-extract">
+            <button type="submit" class="btn btn-outline-primary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-cpu me-1"></i> Trích xuất thông tin (AI)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if latest_extraction %}
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <span class="badge bg-primary" style="border-radius: 0 !important;">{{ latest_extraction.service_type }}</span>
+            <span class="badge {% if latest_extraction.review_status == 'CONFIRMED' %}bg-success{% elif latest_extraction.review_status == 'CORRECTED' %}bg-info text-dark{% elif latest_extraction.review_status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">{{ latest_extraction.review_status }}</span>
+            <small class="text-muted ms-auto">{{ latest_extraction.model_name }} • {{ latest_extraction.latency_ms }} ms</small>
+        </div>
+
+        {% if latest_extraction.warnings %}
+        <div class="alert alert-warning py-2 px-3 small mb-3" style="border-radius: 0 !important;">
+            <strong><i class="bi bi-exclamation-triangle me-1"></i>Cảnh báo kiểm tra Stage 1:</strong>
+            <ul class="mb-0 ps-3">
+                {% for w in latest_extraction.warnings %}
+                <li>{{ w }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if latest_extraction.fields %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-extract/{{ latest_extraction.id }}/review">
+            <input type="hidden" name="version" value="{{ latest_extraction.version }}">
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Trường thông tin</th>
+                            <th>Giá trị trích xuất / chỉnh sửa</th>
+                            <th>Span nguồn</th>
+                            <th>Độ tin cậy</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in latest_extraction.fields %}
+                        <tr>
+                            <td class="fw-bold">{{ f.field_label }}</td>
+                            <td>
+                                {% if current_user.role == 'SAL' and latest_extraction.review_status == 'PENDING_REVIEW' %}
+                                <input type="hidden" name="field_orig__{{ f.field_name }}" value="{{ f.value or '' }}">
+                                <input type="text" class="form-control form-control-sm" name="field_val__{{ f.field_name }}" value="{{ f.value or '' }}" style="border-radius: 0 !important;">
+                                {% else %}
+                                <span>{{ f.value or '—' }}</span>
+                                {% endif %}
+                                {% if f.validation_warning %}
+                                <div class="text-danger mt-1">{{ f.validation_warning }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">{{ f.source_span or '—' }}</td>
+                            <td>
+                                <span class="badge {% if f.confidence >= 0.85 %}bg-success{% elif f.confidence >= 0.65 %}bg-primary{% else %}bg-danger{% endif %}" style="border-radius: 0 !important;">{{ (f.confidence * 100)|round|int }}%</span>
+                            </td>
+                            <td>
+                                <span class="badge {% if f.field_status == 'CONFIRMED' %}bg-success{% elif f.field_status == 'CORRECTED' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">{{ f.field_status }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if current_user.role == 'SAL' and latest_extraction.review_status == 'PENDING_REVIEW' %}
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="text" class="form-control form-control-sm flex-grow-1" name="review_note" maxlength="500" style="border-radius: 0 !important; max-width: 360px;" placeholder="Ghi chú rà soát (tùy chọn)...">
+                <button type="submit" name="decision" value="CONFIRMED" class="btn btn-success btn-sm" style="border-radius: 0 !important;"><i class="bi bi-check-lg me-1"></i>Lưu xác nhận trường</button>
+                <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm" style="border-radius: 0 !important;"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+            </div>
+            {% endif %}
+        </form>
+        {% else %}
+        <div class="text-center py-3 text-muted small">Chưa trích xuất được trường nào từ nội dung hiện tại.</div>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-3 text-muted small">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>Chưa có kết quả trích xuất AI nào cho yêu cầu này.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- AI SRI-05 Clarification Questions & Handover Summary Card -->
+<div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center py-3" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+        <div>
+            <h5 class="mb-0 fw-bold text-uppercase" style="letter-spacing: 0.04em;">
+                <i class="bi bi-chat-left-text text-primary me-2"></i>Câu Hỏi Làm Rõ &amp; Tóm Tắt Bàn Giao (AI SRI-05)
+            </h5>
+            <div class="small text-muted mt-1">AI đề xuất câu hỏi cho phần thiếu/mâu thuẫn và bản tóm tắt 5 phần; SAL sửa, sao chép gửi kênh ngoài (hệ thống không tự gửi).</div>
+        </div>
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-clarify" class="mt-2 mt-md-0">
+            <button type="submit" class="btn btn-primary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-magic me-1"></i>Sinh câu hỏi &amp; tóm tắt (AI)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if latest_clarification_draft %}
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <span class="badge {% if latest_clarification_draft.review_status == 'ACCEPTED' %}bg-success{% elif latest_clarification_draft.review_status == 'EDITED' %}bg-info text-dark{% elif latest_clarification_draft.review_status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">
+                {{ latest_clarification_draft.review_status }}
+            </span>
+            <span class="badge bg-secondary" style="border-radius: 0 !important;">{{ latest_clarification_draft.service_type }}</span>
+            <span class="badge bg-light text-dark border" style="border-radius: 0 !important;">{{ latest_clarification_draft.provider_source }}</span>
+            {% if latest_clarification_draft.usefulness_rating %}
+            <span class="badge bg-primary" style="border-radius: 0 !important;"><i class="bi bi-star-fill me-1"></i>{{ latest_clarification_draft.usefulness_rating }}/5</span>
+            {% endif %}
+            <span class="small text-muted">v{{ latest_clarification_draft.version }}</span>
+        </div>
+
+        {% if latest_clarification_draft.conflict_items %}
+        <div class="alert alert-warning py-2 px-3 small mb-3" style="border-radius: 0 !important;">
+            <strong><i class="bi bi-exclamation-triangle me-1"></i>Mâu thuẫn / Cảnh báo dữ liệu:</strong>
+            <ul class="mb-0 ps-3">
+                {% for c in latest_clarification_draft.conflict_items %}
+                <li>{{ c }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <div class="p-3 border bg-light h-100" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                    <div class="fw-bold small text-uppercase mb-2"><i class="bi bi-question-circle me-1"></i>Câu hỏi làm rõ đề xuất</div>
+                    {% if latest_clarification_draft.questions %}
+                    <ul class="mb-0 ps-3 small">
+                        {% for q in latest_clarification_draft.questions %}
+                        <li class="mb-1"><strong>{{ q.question }}</strong> <span class="text-muted">({{ q.reason }})</span></li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <div class="small text-success"><i class="bi bi-check-circle me-1"></i>Đã đủ thông tin bắt buộc, không cần hỏi thêm.</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 border bg-light h-100" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold small text-uppercase"><i class="bi bi-file-text me-1"></i>Tóm tắt bàn giao (5 phần)</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="border-radius: 0 !important;" onclick="navigator.clipboard && navigator.clipboard.writeText(document.getElementById('sri05-summary-box').value)">
+                            <i class="bi bi-clipboard me-1"></i>Sao chép
+                        </button>
+                    </div>
+                    <div class="small mb-1"><strong>1. Nhu cầu:</strong> {{ latest_clarification_draft.handover_summary.need_summary }}</div>
+                    <div class="small mb-1"><strong>2. Đã xác nhận:</strong> {{ latest_clarification_draft.handover_summary.confirmed_data|join('; ') if latest_clarification_draft.handover_summary.confirmed_data else 'Chưa có' }}</div>
+                    <div class="small mb-1"><strong>3. Phần chưa rõ:</strong> {{ latest_clarification_draft.handover_summary.unclear_items|join('; ') if latest_clarification_draft.handover_summary.unclear_items else 'Không có' }}</div>
+                    <div class="small mb-1"><strong>4. Deadline:</strong> {{ latest_clarification_draft.handover_summary.deadline or 'Chưa xác định' }}</div>
+                    <div class="small"><strong>5. Hồ sơ:</strong> {{ latest_clarification_draft.handover_summary.reference_code }}</div>
+                </div>
+            </div>
+        </div>
+
+        {% if current_user.role == 'SAL' %}
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/ai-clarify/{{ latest_clarification_draft.draft_id }}/review">
+            <input type="hidden" name="version" value="{{ latest_clarification_draft.version }}">
+            <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold mb-1">Chỉnh sửa câu hỏi (mỗi dòng 1 câu)</label>
+                    <textarea name="final_questions_text" rows="3" class="form-control form-control-sm" style="border-radius: 0 !important;">{% if latest_clarification_draft.final_questions %}{{ latest_clarification_draft.final_questions|join('\n') }}{% else %}{% for q in latest_clarification_draft.questions %}{{ q.question }}{% if not loop.last %}{{ '\n' }}{% endif %}{% endfor %}{% endif %}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold mb-1">Chỉnh sửa bản tóm tắt bàn giao</label>
+                    <textarea id="sri05-summary-box" name="final_handover_summary" rows="3" class="form-control form-control-sm" style="border-radius: 0 !important;">{{ latest_clarification_draft.final_handover_summary or latest_clarification_draft.handover_summary.formatted_text }}</textarea>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <select name="usefulness_rating" class="form-select form-select-sm" style="width: 170px; border-radius: 0 !important;">
+                    <option value="">Đánh giá hữu ích...</option>
+                    {% for r in [5, 4, 3, 2, 1] %}
+                    <option value="{{ r }}" {% if latest_clarification_draft.usefulness_rating == r %}selected{% endif %}>{{ r }}/5 sao</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="review_note" class="form-control form-control-sm flex-grow-1" maxlength="500" style="max-width: 280px; border-radius: 0 !important;" placeholder="Ghi chú rà soát..." value="{{ latest_clarification_draft.review_note or '' }}">
+                <button type="submit" name="action" value="ACCEPTED" class="btn btn-success btn-sm" style="border-radius: 0 !important;"><i class="bi bi-check-lg me-1"></i>Chấp nhận</button>
+                <button type="submit" name="action" value="EDITED" class="btn btn-primary btn-sm" style="border-radius: 0 !important;"><i class="bi bi-pencil-square me-1"></i>Lưu bản đã sửa</button>
+                <button type="submit" name="action" value="REJECTED" class="btn btn-outline-danger btn-sm" style="border-radius: 0 !important;"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+            </div>
+        </form>
+        {% else %}
+        <textarea id="sri05-summary-box" class="d-none">{{ latest_clarification_draft.final_handover_summary or latest_clarification_draft.handover_summary.formatted_text }}</textarea>
+        {% endif %}
+        {% else %}
+        <div class="text-center py-3 text-muted small">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>Chưa có đề xuất câu hỏi làm rõ &amp; tóm tắt bàn giao nào cho yêu cầu này.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
 {% if current_user.role == 'SAL' and detail.status not in ['CONFIRMED', 'CLOSED_LOST'] %}
 <div class="modal fade" id="closeLostModal" tabindex="-1" aria-labelledby="closeLostModalLabel" aria-hidden="true">
     <div class="modal-dialog">

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Tìm Biểu Mẫu & Hướng Dẫn (OKA-02) - Freight ERP{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <span class="overline text-primary d-block mb-1">OKA-02 • TÌM BIỂU MẪU &amp; HƯỚNG DẪN THEO TÌNH HUỐNG (MỨC A0)</span>
+            <h1 class="h3 fw-bold mb-0"><i class="bi bi-file-earmark-check-fill text-primary me-2"></i>Gợi Ý Biểu Mẫu ACTIVE &amp; Trường Chuẩn Bị</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/knowledge" class="btn btn-outline-secondary btn-sm" style="border-radius: 0 !important;">
+                <i class="bi bi-arrow-left me-1"></i>Về Hỏi Đáp (OKA-01)
+            </a>
+            <span class="badge bg-dark" style="border-radius: 0 !important;">Vai trò: {{ current_user.role }}</span>
+        </div>
+    </div>
+
+    {% if error_message %}
+    <div class="alert alert-danger" style="border-radius: 0 !important;">
+        <i class="bi bi-exclamation-triangle me-2"></i>{{ error_message }}
+    </div>
+    {% endif %}
+
+    <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+        <div class="card-body">
+            <form method="post" action="/knowledge/templates">
+                <label class="form-label fw-bold small text-uppercase mb-2">
+                    Mô tả tình huống nghiệp vụ cần xử lý <span class="text-danger">*</span>
+                </label>
+                <div class="input-group">
+                    <input type="text" name="situation" value="{{ situation_value }}" class="form-control" style="border-radius: 0 !important;" placeholder="Ví dụ: Khách hàng đề nghị hủy đơn trước khi giao hàng, hoặc xe gặp sự cố hỏng giữa đường..." required minlength="3">
+                    <button type="submit" class="btn btn-primary px-4" style="border-radius: 0 !important;">
+                        <i class="bi bi-search me-1"></i>Tìm biểu mẫu phù hợp
+                    </button>
+                </div>
+                <div class="form-text text-muted mt-1">
+                    Hệ thống chỉ đề xuất tối đa top-3 tài liệu <strong>ACTIVE</strong>; không điền giả dữ liệu còn thiếu.
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if detail %}
+    <div class="card border shadow-sm mb-4" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+            <div>
+                <h5 class="mb-0 fw-bold">{{ detail.template_code }} — {{ detail.title }}</h5>
+                <div class="small text-muted">Phiên bản: v{{ detail.version }} • Phân hệ: {{ detail.subsystem }}</div>
+            </div>
+            <span class="badge {% if detail.is_superseded %}bg-danger{% else %}bg-success{% endif %}" style="border-radius: 0 !important;">{{ detail.status }}</span>
+        </div>
+        <div class="card-body">
+            {% if detail.is_superseded %}
+            <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-radius: 0 !important;">
+                <div><i class="bi bi-exclamation-octagon-fill me-2"></i><strong>{{ detail.superseded_warning }}</strong></div>
+                {% if detail.active_replacement %}
+                <a href="/knowledge/templates/{{ detail.active_replacement.doc_id }}" class="btn btn-success btn-sm" style="border-radius: 0 !important;">
+                    <i class="bi bi-arrow-right-circle me-1"></i>Mở bản ACTIVE (v{{ detail.active_replacement.version }})
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <p class="small mb-3"><strong>Tình huống áp dụng:</strong> {{ detail.situation_summary }}</p>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                        <div class="fw-bold small text-uppercase text-primary mb-2">1. Lấy từ hệ thống (SYSTEM)</div>
+                        {% for f in detail.system_fields %}
+                        <div class="small mb-1">• <strong>{{ f.field_label }}</strong>: <span class="text-muted">{{ f.source_hint }}</span></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                        <div class="fw-bold small text-uppercase text-primary mb-2">2. Người dùng nhập (USER_INPUT)</div>
+                        {% for f in detail.user_input_fields %}
+                        <div class="small mb-1">• <strong>{{ f.field_label }}</strong>: <span class="text-muted">{{ f.source_hint }}</span></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 border bg-light h-100" style="border-radius: 0 !important;">
+                        <div class="fw-bold small text-uppercase text-danger mb-2">3. Cần phê duyệt (APPROVAL)</div>
+                        {% for f in detail.approval_required_fields %}
+                        <div class="small mb-1">• <strong>{{ f.field_label }}</strong>: <span class="text-muted">{{ f.source_hint }}</span></div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if result %}
+        {% if result.recommendations %}
+        <div class="row g-3">
+            {% for item in result.recommendations %}
+            <div class="col-12">
+                <div class="card border shadow-sm" style="border-radius: 0 !important; border-color: #e2e8f0 !important;">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3" style="border-bottom: 1px solid #e2e8f0; border-radius: 0 !important;">
+                        <div>
+                            <span class="badge bg-success me-2" style="border-radius: 0 !important;">{{ item.status }}</span>
+                            <strong>{{ item.template_code }}</strong> (v{{ item.version }}) — {{ item.title }}
+                        </div>
+                        <a href="/knowledge/templates/{{ item.doc_id }}" class="btn btn-outline-primary btn-sm" style="border-radius: 0 !important;">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>Mở bản ACTIVE
+                        </a>
+                    </div>
+                    <div class="card-body small">
+                        <p class="mb-2"><strong>Tình huống:</strong> {{ item.situation_summary }}</p>
+                        <div class="row g-2">
+                            <div class="col-md-4"><strong>SYSTEM:</strong> {{ item.system_fields|map(attribute='field_label')|join(', ') }}</div>
+                            <div class="col-md-4"><strong>USER_INPUT:</strong> {{ item.user_input_fields|map(attribute='field_label')|join(', ') }}</div>
+                            <div class="col-md-4"><strong>APPROVAL:</strong> {{ item.approval_required_fields|map(attribute='field_label')|join(', ') }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted border bg-white">
+            <i class="bi bi-inbox fs-2 d-block mb-2"></i>{{ result.message or 'Chưa tìm thấy biểu mẫu phù hợp.' }}
+        </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

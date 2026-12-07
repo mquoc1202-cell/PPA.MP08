@@ -113,6 +113,34 @@ from src.models.shared_catalog import (
     CatalogAuditAction,
 )
 from src.models.report_export_audit import ReportExportAuditLog
+from src.models.ai_interaction_log import (
+    AIExecutionStatus,
+    AIFeedbackStatus,
+    AIInteractionLog,
+)
+from src.models.request_normalization import (
+    NormalizationReviewStatus,
+    RequestNormalizationResult,
+)
+from src.models.duplicate_check_candidate import (
+    DuplicateCheckCandidate,
+    DuplicateDecisionStatus,
+)
+from src.models.request_classification import RequestClassificationResult
+from src.models.request_extraction import RequestExtractionResult
+from src.models.request_clarification_draft import RequestClarificationDraft
+from src.models.knowledge_base import (
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeQaTurn,
+)
+from src.models.template_guidance import TemplateGuidanceProfile
+from src.models.idp_document import (
+    IdpDocumentJob,
+    IdpFieldEditHistory,
+    IdpIncidentSummary,
+    IdpValidationResult,
+)
 
 __all__ = [
     "ResourceBooking",
@@ -224,4 +252,22 @@ __all__ = [
     "CatalogStatus",
     "CatalogAuditAction",
     "ReportExportAuditLog",
+    "AIInteractionLog",
+    "AIExecutionStatus",
+    "AIFeedbackStatus",
+    "RequestNormalizationResult",
+    "NormalizationReviewStatus",
+    "DuplicateCheckCandidate",
+    "DuplicateDecisionStatus",
+    "RequestClassificationResult",
+    "RequestExtractionResult",
+    "RequestClarificationDraft",
+    "KnowledgeDocument",
+    "KnowledgeChunk",
+    "KnowledgeQaTurn",
+    "TemplateGuidanceProfile",
+    "IdpDocumentJob",
+    "IdpFieldEditHistory",
+    "IdpValidationResult",
+    "IdpIncidentSummary",
 ]

@@ -27,6 +27,17 @@ from src.api.v1.admin_catalogs import router as admin_catalogs_router
 from src.api.v1.audit_logs import router as audit_logs_router
 from src.api.v1.dashboard import router as dashboard_api_router
 from src.api.v1.reports import router as reports_api_router
+from src.api.v1.ai_sri01 import router as ai_sri01_router
+from src.api.v1.ai_sri02 import router as ai_sri02_router
+from src.api.v1.ai_sri03 import router as ai_sri03_router
+from src.api.v1.ai_sri04 import router as ai_sri04_router
+from src.api.v1.ai_sri05 import router as ai_sri05_router
+from src.api.v1.ai_oka01 import router as ai_oka01_router
+from src.api.v1.ai_oka02 import router as ai_oka02_router
+from src.api.v1.ai_oka04 import router as ai_oka04_router
+from src.api.v1.ai_idp01 import router as ai_idp01_router
+from src.api.v1.ai_idp02 import router as ai_idp02_router
+from src.api.v1.ai_idp04 import router as ai_idp04_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router)
@@ -57,3 +68,14 @@ api_router.include_router(admin_catalogs_router)
 api_router.include_router(audit_logs_router)
 api_router.include_router(dashboard_api_router)
 api_router.include_router(reports_api_router)
+api_router.include_router(ai_sri01_router)
+api_router.include_router(ai_sri02_router)
+api_router.include_router(ai_sri03_router)
+api_router.include_router(ai_sri04_router)
+api_router.include_router(ai_sri05_router)
+api_router.include_router(ai_oka01_router)
+api_router.include_router(ai_oka02_router)
+api_router.include_router(ai_oka04_router)
+api_router.include_router(ai_idp01_router)
+api_router.include_router(ai_idp02_router)
+api_router.include_router(ai_idp04_router)
