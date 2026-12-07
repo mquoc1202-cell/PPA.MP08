@@ -52,6 +52,19 @@ class AIRepository:
             .first()
         )
 
+    def get_latest_interaction_for_entity(
+        self, *, use_case_code: str, entity_code: str
+    ) -> Optional[AIInteractionLog]:
+        return (
+            self.db.query(AIInteractionLog)
+            .filter(
+                AIInteractionLog.use_case_code == use_case_code,
+                AIInteractionLog.entity_code == entity_code,
+            )
+            .order_by(AIInteractionLog.id.desc())
+            .first()
+        )
+
     def create_normalization_result(
         self, obj: RequestNormalizationResult
     ) -> RequestNormalizationResult:

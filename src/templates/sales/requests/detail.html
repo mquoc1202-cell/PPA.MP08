@@ -57,6 +57,27 @@
     </div>
     {% endif %}
 
+    {% set ai_done_count = (1 if latest_normalization else 0) + (1 if latest_duplicate_check else 0) + (1 if latest_classification else 0) + (1 if latest_extraction else 0) + (1 if latest_clarification_draft else 0) %}
+    <ul class="nav nav-tabs mb-4" id="requestDetailTabs" role="tablist" style="border-bottom: 2px solid var(--border-hairline, #e2e8f0);">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold px-3 py-2" id="core-info-tab" data-bs-toggle="tab"
+                data-bs-target="#tab-core-info" type="button" role="tab" aria-controls="tab-core-info"
+                aria-selected="true" style="border-radius: 0 !important;">
+                <i class="bi bi-file-earmark-text me-1"></i> Thông Tin &amp; Báo Giá
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold px-3 py-2" id="ai-assistant-tab" data-bs-toggle="tab"
+                data-bs-target="#tab-ai-assistant" type="button" role="tab" aria-controls="tab-ai-assistant"
+                aria-selected="false" style="border-radius: 0 !important;">
+                <i class="bi bi-stars text-primary me-1"></i> Trợ Lý AI (SRI-01..05)
+                <span class="badge {% if ai_done_count > 0 %}bg-primary{% else %}bg-secondary{% endif %} ms-1" style="border-radius: 0 !important;">{{ ai_done_count }}/5</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="requestDetailTabsContent">
+        <div class="tab-pane fade show active" id="tab-core-info" role="tabpanel" aria-labelledby="core-info-tab">
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="card border shadow-sm h-100">
@@ -583,51 +604,9 @@
             </table>
         </div>
     </div>
-</div>
+        </div><!-- /#tab-core-info -->
 
-{% if current_user.role == 'SAL' and detail.status not in ['CONFIRMED', 'CLOSED_LOST'] %}
-{% for comm in detail.communication_logs %}
-<div class="modal fade" id="amendModal{{ comm.id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="post" action="/sales/requests/{{ detail.request_code }}/communications/{{ comm.id }}/amend" class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title h5 fw-bold">Bổ sung bản đính chính cho bản ghi #{{ comm.id }}</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="modal-body">
-                <p class="small text-muted">Bản ghi gốc #{{ comm.id }} sẽ được giữ nguyên hoàn toàn; bản đính chính mới sẽ liên kết tham chiếu tới bản gốc.</p>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Kênh đính chính</label>
-                    <select class="form-select form-select-sm" name="contact_channel">
-                        <option value="{{ comm.contact_channel }}" selected>{{ comm.contact_channel }}</option>
-                        <option value="PHONE">PHONE</option>
-                        <option value="EMAIL">EMAIL</option>
-                        <option value="MEETING">MEETING</option>
-                        <option value="OTHER">OTHER</option>
-                    </select>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Lý do đính chính <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" name="amendment_reason" minlength="3" maxlength="500" required placeholder="Nhập lý do cần đính chính...">
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Nội dung đính chính <span class="text-danger">*</span></label>
-                    <textarea class="form-control form-control-sm" name="content" rows="3" minlength="3" maxlength="2000" required placeholder="Nhập nội dung chính xác cần bổ sung..."></textarea>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label small fw-semibold">Việc cần tiếp theo cập nhật (tùy chọn)</label>
-                    <input type="text" class="form-control form-control-sm" name="next_action" maxlength="500" value="{{ comm.next_action or '' }}">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
-                <button type="submit" class="btn btn-warning btn-sm fw-semibold">Lưu bản đính chính</button>
-            </div>
-        </form>
-    </div>
-</div>
-{% endfor %}
-{% endif %}
+        <div class="tab-pane fade" id="tab-ai-assistant" role="tabpanel" aria-labelledby="ai-assistant-tab">
 
 <!-- SRI-01: AI Foundation & Vietnamese Normalization Side-by-Side Card -->
 <div class="card border shadow-sm mb-4" style="border-radius: 0 !important;">
@@ -748,6 +727,18 @@
         {% endif %}
     </div>
     <div class="card-body p-0">
+        {% if latest_duplicate_check %}
+        <div class="d-flex flex-wrap gap-2 px-3 py-2 border-bottom bg-light align-items-center">
+            <span class="badge {% if latest_duplicate_check.used_fallback %}bg-warning text-dark{% else %}bg-primary{% endif %}" style="border-radius: 0 !important;">
+                <i class="bi bi-cpu me-1"></i>{{ latest_duplicate_check.model_name }}{% if latest_duplicate_check.used_fallback %} (Rule Fallback){% endif %}
+            </span>
+            <span class="badge bg-secondary" style="border-radius: 0 !important;">{{ latest_duplicate_check.pipeline_version }}</span>
+            <span class="badge {% if latest_duplicate_check.status == 'SUCCESS' %}bg-success{% elif latest_duplicate_check.status == 'DISABLED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}" style="border-radius: 0 !important;">
+                {{ latest_duplicate_check.status }}
+            </span>
+            <small class="text-muted ms-auto">Độ trễ: {{ latest_duplicate_check.latency_ms }} ms • {{ latest_duplicate_check.created_at_display }}</small>
+        </div>
+        {% endif %}
         {% if latest_duplicates %}
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
@@ -1107,6 +1098,53 @@
         {% endif %}
     </div>
 </div>
+        </div><!-- /#tab-ai-assistant -->
+    </div><!-- /.tab-content -->
+</div>
+
+{% if current_user.role == 'SAL' and detail.status not in ['CONFIRMED', 'CLOSED_LOST'] %}
+{% for comm in detail.communication_logs %}
+<div class="modal fade" id="amendModal{{ comm.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="/sales/requests/{{ detail.request_code }}/communications/{{ comm.id }}/amend" class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5 fw-bold">Bổ sung bản đính chính cho bản ghi #{{ comm.id }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Bản ghi gốc #{{ comm.id }} sẽ được giữ nguyên hoàn toàn; bản đính chính mới sẽ liên kết tham chiếu tới bản gốc.</p>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Kênh đính chính</label>
+                    <select class="form-select form-select-sm" name="contact_channel">
+                        <option value="{{ comm.contact_channel }}" selected>{{ comm.contact_channel }}</option>
+                        <option value="PHONE">PHONE</option>
+                        <option value="EMAIL">EMAIL</option>
+                        <option value="MEETING">MEETING</option>
+                        <option value="OTHER">OTHER</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Lý do đính chính <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" name="amendment_reason" minlength="3" maxlength="500" required placeholder="Nhập lý do cần đính chính...">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Nội dung đính chính <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" name="content" rows="3" minlength="3" maxlength="2000" required placeholder="Nhập nội dung chính xác cần bổ sung..."></textarea>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Việc cần tiếp theo cập nhật (tùy chọn)</label>
+                    <input type="text" class="form-control form-control-sm" name="next_action" maxlength="500" value="{{ comm.next_action or '' }}">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-warning btn-sm fw-semibold">Lưu bản đính chính</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
 
 {% if current_user.role == 'SAL' and detail.status not in ['CONFIRMED', 'CLOSED_LOST'] %}
 <div class="modal fade" id="closeLostModal" tabindex="-1" aria-labelledby="closeLostModalLabel" aria-hidden="true">
@@ -1131,4 +1169,40 @@
     </div>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const tabKey = "req_detail_tab_{{ detail.request_code }}";
+        const aiTabBtn = document.getElementById("ai-assistant-tab");
+        const coreTabBtn = document.getElementById("core-info-tab");
+        const aiPane = document.getElementById("tab-ai-assistant");
+        if (!aiTabBtn || !coreTabBtn || !aiPane) return;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const shouldOpenAi =
+            urlParams.get("tab") === "ai" ||
+            window.location.hash === "#tab-ai-assistant" ||
+            sessionStorage.getItem(tabKey) === "ai";
+
+        if (shouldOpenAi && typeof bootstrap !== "undefined") {
+            bootstrap.Tab.getOrCreateInstance(aiTabBtn).show();
+            sessionStorage.removeItem(tabKey);
+        }
+
+        aiTabBtn.addEventListener("shown.bs.tab", function () {
+            sessionStorage.setItem(tabKey, "ai");
+        });
+        coreTabBtn.addEventListener("shown.bs.tab", function () {
+            sessionStorage.removeItem(tabKey);
+        });
+
+        aiPane.querySelectorAll("form").forEach(function (form) {
+            form.addEventListener("submit", function () {
+                sessionStorage.setItem(tabKey, "ai");
+            });
+        });
+    });
+</script>
 {% endblock %}

@@ -240,10 +240,17 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def unhandled_exception_handler(request: Request, exc: Exception):
         logger.error(f"Unhandled server error on {request.url.path}: {exc}", exc_info=True)
         if not request.url.path.startswith("/api/") and "text/html" in request.headers.get("accept", ""):
+            try:
+                live_user = get_current_user_optional(request)
+            except Exception:
+                live_user = None
             return templates.TemplateResponse(
                 request=request,
                 name="error/500.html",
-                context={"error_message": "Có lỗi xảy ra trong quá trình xử lý, vui lòng thử lại sau."},
+                context={
+                    "error_message": "Có lỗi xảy ra trong quá trình xử lý, vui lòng thử lại sau.",
+                    "current_user": live_user,
+                },
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
         return JSONResponse(

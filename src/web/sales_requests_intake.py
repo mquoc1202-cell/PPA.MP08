@@ -81,9 +81,9 @@ def _render_detail(
     latest_normalization = SRI01NormalizationService(intake_service.db).get_latest_for_request(
         detail.request_code
     )
-    latest_duplicates = SRI02DuplicateService(intake_service.db).get_latest_candidates(
-        detail.request_code
-    )
+    sri02_svc = SRI02DuplicateService(intake_service.db)
+    latest_duplicates = sri02_svc.get_latest_candidates(detail.request_code)
+    latest_duplicate_check = sri02_svc.get_latest_check_meta(detail.request_code)
     latest_classification = SRI03ClassificationService(intake_service.db).get_latest_for_request(
         detail.request_code
     )
@@ -104,6 +104,7 @@ def _render_detail(
             "active_sal_assignees": active_sal_assignees,
             "latest_normalization": latest_normalization,
             "latest_duplicates": latest_duplicates,
+            "latest_duplicate_check": latest_duplicate_check,
             "latest_classification": latest_classification,
             "latest_extraction": latest_extraction,
             "latest_clarification_draft": latest_clarification_draft,
@@ -287,9 +288,9 @@ async def sales_requests_create_submit(
         first_msg = exc.errors()[0].get("msg", "Dữ liệu đầu vào không hợp lệ.")
         return _render_error(first_msg)
     except ServiceRequestValidationError as exc:
-        msg = exc.global_error or "; ".join(exc.field_errors.values())
+        msg = "; ".join(exc.field_errors.values()) if exc.field_errors else exc.message
         return _render_error(msg)
-    except BusinessRuleViolationError as exc:
+    except (BusinessRuleViolationError, EntityNotFoundError) as exc:
         return _render_error(exc.message)
 
     if created.issued_lookup_token:

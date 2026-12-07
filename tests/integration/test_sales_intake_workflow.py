@@ -105,6 +105,26 @@ def test_ssr_intake_workflow_token_coexistence_and_br18_isolation(
     assert bad_create.status_code == 400
     assert "Công ty Giữ Nguyên Form" in bad_create.text
 
+    # ServiceRequestValidationError (e.g. past expected_pickup_time) must return 400, never 500
+    past_pickup = (datetime.now(HCM_TZ) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+    past_time_create = client.post(
+        "/sales/requests/create",
+        data={
+            "service_type": "FREIGHT",
+            "customer_name": "Công ty Giờ Quá Khứ",
+            "contact_name": "Anh Duy",
+            "phone": "0909123456",
+            "pickup_location": "Kho A",
+            "dropoff_location": "Kho B",
+            "freight_cargo_description": "Hàng thử",
+            "freight_estimated_weight_kg": "100",
+            "expected_pickup_time": past_pickup,
+        },
+        follow_redirects=False,
+    )
+    assert past_time_create.status_code == 400
+    assert "Công ty Giờ Quá Khứ" in past_time_create.text
+
     # Valid INTERNAL create returns 303 and flashes one-time token ONLY on first render
     ok_create = client.post(
         "/sales/requests/create",
