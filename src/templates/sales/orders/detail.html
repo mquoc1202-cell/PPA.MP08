@@ -6,16 +6,19 @@
 <div class="container-fluid px-2 px-md-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
-            <span class="overline text-primary d-block mb-1">SAL-07 • THEO DÕI ĐƠN, VẬN HÀNH &amp; CÔNG NỢ (BR-13 / BR-16 / BR-17 / POL-SAL-002)</span>
+            <span class="overline text-primary d-block mb-1">SAL-07 • THEO DÕI ĐƠN, VẬN HÀNH &amp; CÔNG NỢ (BR-13 /
+                BR-16 / BR-17 / POL-SAL-002)</span>
             <h1 class="h3 fw-bold mb-0">{{ detail.order_code }}</h1>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="badge {% if detail.status == 'CANCELLED' %}bg-secondary{% elif detail.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-success{% endif %}">
+            <span
+                class="badge {% if detail.status == 'CANCELLED' %}bg-secondary{% elif detail.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-success{% endif %}">
                 Đơn: {{ detail.status }}
             </span>
             <span class="badge bg-warning text-dark">Vận hành: {{ detail.operational_status }}</span>
             {% if detail.assignment.has_open_issues %}
-            <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Có {{ detail.assignment.open_issues_count }} sự cố đang mở</span>
+            <span class="badge bg-danger"><i class="bi bi-exclamation-triangle me-1"></i>Có {{
+                detail.assignment.open_issues_count }} sự cố đang mở</span>
             {% endif %}
             {% if detail.assignment.is_delayed %}
             <span class="badge bg-danger"><i class="bi bi-clock-history me-1"></i>Trễ lịch dự kiến</span>
@@ -53,15 +56,19 @@
                 <div class="card-body p-3 small">
                     <dl class="row mb-0">
                         <dt class="col-sm-5 text-muted">Trạng thái chung (Đơn)</dt>
-                        <dd class="col-sm-7"><span class="badge {% if detail.status == 'CANCELLED' %}bg-secondary{% elif detail.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-success{% endif %}">{{ detail.status }}</span></dd>
+                        <dd class="col-sm-7"><span
+                                class="badge {% if detail.status == 'CANCELLED' %}bg-secondary{% elif detail.status == 'IN_PROGRESS' %}bg-primary{% else %}bg-success{% endif %}">{{
+                                detail.status }}</span></dd>
                         <dt class="col-sm-5 text-muted">Trạng thái chi tiết vận hành</dt>
-                        <dd class="col-sm-7"><span class="badge bg-warning text-dark">{{ detail.assignment.operational_status }}</span></dd>
+                        <dd class="col-sm-7"><span class="badge bg-warning text-dark">{{
+                                detail.assignment.operational_status }}</span></dd>
                         <dt class="col-sm-5 text-muted">Mã hồ sơ vận hành</dt>
                         <dd class="col-sm-7 fw-bold text-primary">{{ detail.assignment.operational_record_code }}</dd>
                         <dt class="col-sm-5 text-muted">Phương tiện phân công</dt>
                         <dd class="col-sm-7">
                             {% if detail.assignment.assigned_vehicle_plate %}
-                            <strong>{{ detail.assignment.assigned_vehicle_plate }}</strong> ({{ detail.assignment.assigned_vehicle_type }})
+                            <strong>{{ detail.assignment.assigned_vehicle_plate }}</strong> ({{
+                            detail.assignment.assigned_vehicle_type }})
                             {% else %}
                             <span class="text-muted">Chưa gán phương tiện</span>
                             {% endif %}
@@ -69,15 +76,19 @@
                         <dt class="col-sm-5 text-muted">Tài xế phụ trách</dt>
                         <dd class="col-sm-7">
                             {% if detail.assignment.assigned_driver_name %}
-                            <strong>{{ detail.assignment.assigned_driver_name }}</strong> ({{ detail.assignment.assigned_driver_code }} • {{ detail.assignment.assigned_driver_phone }})
+                            <strong>{{ detail.assignment.assigned_driver_name }}</strong> ({{
+                            detail.assignment.assigned_driver_code }} • {{ detail.assignment.assigned_driver_phone }})
                             {% else %}
                             <span class="text-muted">Chưa phân công tài xế</span>
                             {% endif %}
                         </dd>
                         <dt class="col-sm-5 text-muted">Lịch thực hiện</dt>
-                        <dd class="col-sm-7">{{ detail.assignment.schedule_summary or detail.committed_schedule_summary }}</dd>
+                        <dd class="col-sm-7">{{ detail.assignment.schedule_summary or detail.committed_schedule_summary
+                            }}</dd>
                         <dt class="col-sm-5 text-muted">Khách hàng (Snapshot BR-16)</dt>
-                        <dd class="col-sm-7"><strong>{{ detail.snapshot_customer_name }}</strong> ({{ detail.snapshot_customer_code }} • {{ detail.snapshot_contact_name }} • {{ detail.snapshot_phone }})</dd>
+                        <dd class="col-sm-7"><strong>{{ detail.snapshot_customer_name }}</strong> ({{
+                            detail.snapshot_customer_code }} • {{ detail.snapshot_contact_name }} • {{
+                            detail.snapshot_phone }})</dd>
                     </dl>
                 </div>
             </div>
@@ -87,31 +98,39 @@
             <div class="card border shadow-sm h-100">
                 <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
                     <span><i class="bi bi-wallet2 me-1"></i> Tổng Hợp Công Nợ &amp; Thanh Toán (BR-13 / SRS 4.3)</span>
-                    <span class="badge {% if detail.financial.payment_status == 'PAID' %}bg-success{% elif detail.financial.payment_status == 'PARTIALLY_PAID' %}bg-primary{% elif detail.financial.payment_status == 'NOT_APPLICABLE' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                    <span
+                        class="badge {% if detail.financial.payment_status == 'PAID' %}bg-success{% elif detail.financial.payment_status == 'PARTIALLY_PAID' %}bg-primary{% elif detail.financial.payment_status == 'NOT_APPLICABLE' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
                         {{ detail.financial.payment_status }}
                     </span>
                 </div>
                 <div class="card-body p-3 small">
                     {% if detail.financial.is_payment_overdue %}
                     <div class="alert alert-danger py-2 px-3 mb-3 small">
-                        <i class="bi bi-exclamation-circle-fill me-1"></i> <strong>Cảnh báo quá hạn:</strong> Đã quá ngày đến hạn thanh toán ({{ detail.financial.payment_due_date_display }}) và còn dư nợ cần thu.
+                        <i class="bi bi-exclamation-circle-fill me-1"></i> <strong>Cảnh báo quá hạn:</strong> Đã quá
+                        ngày đến hạn thanh toán ({{ detail.financial.payment_due_date_display }}) và còn dư nợ cần thu.
                     </div>
                     {% endif %}
                     <dl class="row mb-0">
                         <dt class="col-sm-6 text-muted">Giá trị báo giá chốt gốc (VND)</dt>
-                        <dd class="col-sm-6 text-end fw-semibold">{{ "{:,}".format(detail.financial.locked_amount_vnd).replace(",", ".") }} VND</dd>
+                        <dd class="col-sm-6 text-end fw-semibold">{{
+                            "{:,}".format(detail.financial.locked_amount_vnd).replace(",", ".") }} VND</dd>
                         <dt class="col-sm-6 text-muted">Phụ phí đã được MGR chấp nhận</dt>
-                        <dd class="col-sm-6 text-end">{{ "{:,}".format(detail.financial.approved_surcharges_vnd).replace(",", ".") }} VND</dd>
+                        <dd class="col-sm-6 text-end">{{
+                            "{:,}".format(detail.financial.approved_surcharges_vnd).replace(",", ".") }} VND</dd>
                         <dt class="col-sm-6 text-muted">Tổng phải thu hiệu lực</dt>
-                        <dd class="col-sm-6 text-end fw-bold text-primary">{{ "{:,}".format(detail.financial.total_receivable_vnd).replace(",", ".") }} VND</dd>
+                        <dd class="col-sm-6 text-end fw-bold text-primary">{{
+                            "{:,}".format(detail.financial.total_receivable_vnd).replace(",", ".") }} VND</dd>
                         <dt class="col-sm-6 text-muted">Tổng đã thu (từ FIN)</dt>
-                        <dd class="col-sm-6 text-end text-success fw-semibold">{{ "{:,}".format(detail.financial.collected_amount_vnd).replace(",", ".") }} VND</dd>
+                        <dd class="col-sm-6 text-end text-success fw-semibold">{{
+                            "{:,}".format(detail.financial.collected_amount_vnd).replace(",", ".") }} VND</dd>
                         <dt class="col-sm-6 text-muted">Số còn phải thu</dt>
-                        <dd class="col-sm-6 text-end fw-bold text-danger">{{ "{:,}".format(detail.financial.remaining_amount_vnd).replace(",", ".") }} VND</dd>
+                        <dd class="col-sm-6 text-end fw-bold text-danger">{{
+                            "{:,}".format(detail.financial.remaining_amount_vnd).replace(",", ".") }} VND</dd>
                         <dt class="col-sm-6 text-muted">Ngày đến hạn thanh toán</dt>
                         <dd class="col-sm-6 text-end fw-semibold">{{ detail.financial.payment_due_date_display }}</dd>
                         <dt class="col-sm-6 text-muted">Xác nhận đơn bởi / lúc</dt>
-                        <dd class="col-sm-6 text-end">{{ detail.confirmed_by_username }} • {{ detail.confirmed_at_display }}</dd>
+                        <dd class="col-sm-6 text-end">{{ detail.confirmed_by_username }} • {{
+                            detail.confirmed_at_display }}</dd>
                     </dl>
                 </div>
             </div>
@@ -135,7 +154,7 @@
                         </thead>
                         <tbody>
                             {% for m in detail.milestones %}
-                            <tr {% if m.is_issue_or_delay %}class="table-danger"{% endif %}>
+                            <tr {% if m.is_issue_or_delay %}class="table-danger" {% endif %}>
                                 <td class="small text-nowrap">{{ m.occurred_at_display }}</td>
                                 <td class="small fw-semibold">{{ m.title }}</td>
                                 <td class="small">{{ m.detail }}</td>
@@ -155,11 +174,16 @@
                 <div class="card-body p-3 small">
                     <p class="mb-2">{{ detail.change_policy_notice }}</p>
                     <ul class="mb-3 ps-3">
-                        <li><strong>Đổi lịch / đổi xe trước vận hành:</strong> {% if detail.can_dsp_reschedule_hint %}Đơn đang ở giai đoạn cho phép Điều phối viên (<code>DSP</code>) chỉnh lịch hoặc đổi xe tại phân hệ điều phối (<code>BR-07</code>/<code>BR-08</code>).{% else %}Vận hành đã triển khai thực tế — liên hệ Điều phối xử lý theo quy định vận hành.{% endif %}</li>
-                        <li><strong>Đổi phạm vi, loại dịch vụ hoặc giá chốt:</strong> Không thể sửa trực tiếp trên đơn đã chốt <strong>{{ detail.order_code }}</strong>.</li>
+                        <li><strong>Đổi lịch / đổi xe trước vận hành:</strong> {% if detail.can_dsp_reschedule_hint
+                            %}Đơn đang ở giai đoạn cho phép Điều phối viên (<code>DSP</code>) chỉnh lịch hoặc đổi xe tại
+                            phân hệ điều phối (<code>BR-07</code>/<code>BR-08</code>).{% else %}Vận hành đã triển khai
+                            thực tế — liên hệ Điều phối xử lý theo quy định vận hành.{% endif %}</li>
+                        <li><strong>Đổi phạm vi, loại dịch vụ hoặc giá chốt:</strong> Không thể sửa trực tiếp trên đơn
+                            đã chốt <strong>{{ detail.order_code }}</strong>.</li>
                     </ul>
                     {% if current_user.role == 'SAL' and detail.service_snapshot.get('service_request_id') %}
-                    <a href="/sales/requests/create?linked_from_request_id={{ detail.service_snapshot.get('service_request_id') }}" class="btn btn-outline-primary btn-sm">
+                    <a href="/sales/requests/create?linked_from_request_id={{ detail.service_snapshot.get('service_request_id') }}"
+                        class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-link-45deg me-1"></i> Tạo Yêu Cầu Mới Liên Kết Nguồn ({{ detail.request_code }})
                     </a>
                     {% endif %}
@@ -170,52 +194,75 @@
 
     <div class="card border shadow-sm mb-4">
         <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-chat-left-text me-1"></i> Ghi Chú Liên Hệ &amp; Nhật Ký Phối Hợp Khách Hàng (TPL-SAL-002 / Nội Bộ)</span>
+            <span><i class="bi bi-chat-left-text me-1"></i> Ghi Chú Liên Hệ &amp; Nhật Ký Phối Hợp Khách Hàng
+                (TPL-SAL-002 / Nội Bộ)</span>
             <span class="small text-muted">Phiên bản hồ sơ hiện tại: v{{ detail.version }}</span>
         </div>
         <div class="card-body p-3 p-md-4">
             <div class="alert alert-light border small mb-3">
-                <div><strong>Ghi chú liên hệ mới nhất:</strong> {{ detail.contact_notes or 'Chưa có ghi chú liên hệ cập nhật.' }}</div>
+                <div><strong>Ghi chú liên hệ mới nhất:</strong> {{ detail.contact_notes or 'Chưa có ghi chú liên hệ cập
+                    nhật.' }}</div>
                 {% if detail.contact_updated_by_username %}
-                <div class="text-muted mt-1">Cập nhật gần nhất bởi <strong>{{ detail.contact_updated_by_username }}</strong> lúc {{ detail.contact_updated_at_display }}.</div>
+                <div class="text-muted mt-1">Cập nhật gần nhất bởi <strong>{{ detail.contact_updated_by_username
+                        }}</strong> lúc {{ detail.contact_updated_at_display }}.</div>
                 {% endif %}
             </div>
 
             {% if detail.can_update_contact_notes and current_user.role == 'SAL' %}
-            <form method="post" action="/sales/orders/{{ detail.order_code }}/contact-notes" class="row g-3 mb-4 border-top pt-3">
+            <form method="post" action="/sales/orders/{{ detail.order_code }}/contact-notes"
+                class="row g-3 mb-4 border-top pt-3">
                 <input type="hidden" name="version" value="{{ detail.version }}">
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold" for="entry_type">Loại cập nhật <span class="text-danger">*</span></label>
+                    <label class="form-label small fw-semibold" for="entry_type">Loại cập nhật <span
+                            class="text-danger">*</span></label>
                     <select class="form-select form-select-sm" id="entry_type" name="entry_type">
-                        <option value="CONTACT_NOTE" {% if contact_form_data.get('entry_type', 'CONTACT_NOTE') == 'CONTACT_NOTE' %}selected{% endif %}>Ghi chú liên hệ chăm sóc</option>
-                        <option value="CHANGE_COORDINATION" {% if contact_form_data.get('entry_type') == 'CHANGE_COORDINATION' %}selected{% endif %}>Phiếu trao đổi / phối hợp (TPL-SAL-002)</option>
+                        <option value="CONTACT_NOTE" {% if contact_form_data.get('entry_type', 'CONTACT_NOTE'
+                            )=='CONTACT_NOTE' %}selected{% endif %}>Ghi chú liên hệ chăm sóc</option>
+                        <option value="CHANGE_COORDINATION" {% if
+                            contact_form_data.get('entry_type')=='CHANGE_COORDINATION' %}selected{% endif %}>Phiếu trao
+                            đổi / phối hợp (TPL-SAL-002)</option>
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold" for="contact_channel">Kênh liên hệ <span class="text-danger">*</span></label>
+                    <label class="form-label small fw-semibold" for="contact_channel">Kênh liên hệ <span
+                            class="text-danger">*</span></label>
                     <select class="form-select form-select-sm" id="contact_channel" name="contact_channel">
-                        <option value="PHONE" {% if contact_form_data.get('contact_channel', 'PHONE') == 'PHONE' %}selected{% endif %}>PHONE</option>
-                        <option value="EMAIL" {% if contact_form_data.get('contact_channel') == 'EMAIL' %}selected{% endif %}>EMAIL</option>
-                        <option value="MEETING" {% if contact_form_data.get('contact_channel') == 'MEETING' %}selected{% endif %}>MEETING</option>
-                        <option value="INTERNAL" {% if contact_form_data.get('contact_channel') == 'INTERNAL' %}selected{% endif %}>INTERNAL</option>
-                        <option value="OTHER" {% if contact_form_data.get('contact_channel') == 'OTHER' %}selected{% endif %}>OTHER</option>
+                        <option value="PHONE" {% if contact_form_data.get('contact_channel', 'PHONE' )=='PHONE'
+                            %}selected{% endif %}>PHONE</option>
+                        <option value="EMAIL" {% if contact_form_data.get('contact_channel')=='EMAIL' %}selected{% endif
+                            %}>EMAIL</option>
+                        <option value="MEETING" {% if contact_form_data.get('contact_channel')=='MEETING' %}selected{%
+                            endif %}>MEETING</option>
+                        <option value="INTERNAL" {% if contact_form_data.get('contact_channel')=='INTERNAL' %}selected{%
+                            endif %}>INTERNAL</option>
+                        <option value="OTHER" {% if contact_form_data.get('contact_channel')=='OTHER' %}selected{% endif
+                            %}>OTHER</option>
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold" for="actual_contact_at">Thời điểm trao đổi thực tế</label>
-                    <input type="datetime-local" class="form-control form-control-sm" id="actual_contact_at" name="actual_contact_at" value="{{ contact_form_data.get('actual_contact_at', '') }}">
+                    <label class="form-label small fw-semibold" for="actual_contact_at">Thời điểm trao đổi thực
+                        tế</label>
+                    <input type="datetime-local" class="form-control form-control-sm" id="actual_contact_at"
+                        name="actual_contact_at" value="{{ contact_form_data.get('actual_contact_at', '') }}">
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold" for="reason">Lý do / Đầu mối trao đổi</label>
-                    <input type="text" class="form-control form-control-sm" id="reason" name="reason" maxlength="500" value="{{ contact_form_data.get('reason', '') }}" placeholder="Ví dụ: Khách nhắc giờ vào kho">
+                    <input type="text" class="form-control form-control-sm" id="reason" name="reason" maxlength="500"
+                        value="{{ contact_form_data.get('reason', '') }}" placeholder="Ví dụ: Khách nhắc giờ vào kho">
                 </div>
                 <div class="col-12">
-                    <label class="form-label small fw-semibold" for="contact_notes">Nội dung ghi chú liên hệ mới <span class="text-danger">*</span></label>
-                    <textarea class="form-control form-control-sm" id="contact_notes" name="contact_notes" rows="2" maxlength="2000" required placeholder="Nhập nội dung liên hệ với khách hàng hoặc phối hợp điều phối...">{{ contact_form_data.get('contact_notes', detail.contact_notes or '') }}</textarea>
-                    <div class="form-text text-muted">Chỉ cập nhật ghi chú liên hệ nội bộ (không tự sửa giá chốt, trạng thái vận hành hay khoản thu; kiểm soát xung đột phiên bản SRS Mục 5).</div>
+                    <label class="form-label small fw-semibold" for="contact_notes">Nội dung ghi chú liên hệ mới <span
+                            class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm" id="contact_notes" name="contact_notes" rows="2"
+                        maxlength="2000" required
+                        placeholder="Nhập nội dung liên hệ với khách hàng hoặc phối hợp điều phối...">{{ contact_form_data.get('contact_notes', detail.contact_notes or '') }}</textarea>
+                    <div class="form-text text-muted">Chỉ cập nhật ghi chú liên hệ nội bộ (không tự sửa giá chốt, trạng
+                        thái vận hành hay khoản thu; kiểm soát xung đột phiên bản SRS Mục 5).</div>
                 </div>
                 <div class="col-md-9">
-                    <input type="text" class="form-control form-control-sm" id="impact_summary" name="impact_summary" maxlength="500" value="{{ contact_form_data.get('impact_summary', '') }}" placeholder="Đánh giá ảnh hưởng lịch trình / phối hợp (tùy chọn theo TPL-SAL-002)...">
+                    <input type="text" class="form-control form-control-sm" id="impact_summary" name="impact_summary"
+                        maxlength="500" value="{{ contact_form_data.get('impact_summary', '') }}"
+                        placeholder="Đánh giá ảnh hưởng lịch trình / phối hợp (tùy chọn theo TPL-SAL-002)...">
                 </div>
                 <div class="col-md-3 text-end">
                     <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
@@ -225,7 +272,8 @@
             </form>
             {% else %}
             <div class="small text-muted mb-3">
-                <i class="bi bi-eye me-1"></i> Chế độ chỉ đọc — vai trò <strong>{{ current_user.role }}</strong> không có quyền chỉnh sửa ghi chú liên hệ của nhân viên kinh doanh.
+                <i class="bi bi-eye me-1"></i> Chế độ chỉ đọc — vai trò <strong>{{ current_user.role }}</strong> không
+                có quyền chỉnh sửa ghi chú liên hệ của nhân viên kinh doanh.
             </div>
             {% endif %}
 
@@ -245,16 +293,19 @@
                         {% for item in detail.contact_history %}
                         <tr>
                             <td class="small text-nowrap">{{ item.actual_contact_at_display }}</td>
-                            <td class="small"><span class="badge bg-light text-dark border">{{ item.contact_channel }}</span></td>
+                            <td class="small"><span class="badge bg-light text-dark border">{{ item.contact_channel
+                                    }}</span></td>
                             <td class="small">{{ item.content }}</td>
-                            <td class="small text-muted">{{ item.reason or '' }}{% if item.impact_summary %} — {{ item.impact_summary }}{% endif %}</td>
+                            <td class="small text-muted">{{ item.reason or '' }}{% if item.impact_summary %} — {{
+                                item.impact_summary }}{% endif %}</td>
                             <td class="small fw-semibold">{{ item.actor_username }}</td>
                         </tr>
                         {% endfor %}
                         {% else %}
                         <tr>
                             <td colspan="5" class="text-center py-3 text-muted small">
-                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có lịch sử cập nhật liên hệ nào trên đơn này.
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có lịch sử cập nhật liên hệ nào trên
+                                đơn này.
                             </td>
                         </tr>
                         {% endif %}
@@ -297,12 +348,14 @@
                             <td class="text-center">{{ line.unit }}</td>
                             <td class="text-end">{{ line.quantity }}</td>
                             <td class="text-end">{{ "{:,}".format(line.unit_price_vnd).replace(",", ".") }}</td>
-                            <td class="text-end fw-bold">{{ "{:,}".format(line.line_amount_vnd).replace(",", ".") }}</td>
+                            <td class="text-end fw-bold">{{ "{:,}".format(line.line_amount_vnd).replace(",", ".") }}
+                            </td>
                         </tr>
                         {% endfor %}
                         <tr class="table-light">
                             <td colspan="5" class="text-end fw-bold">TỔNG GIÁ TRỊ CHỐT BAN ĐẦU (VND):</td>
-                            <td class="text-end fw-bold text-primary fs-6">{{ "{:,}".format(detail.locked_amount_vnd).replace(",", ".") }} VND</td>
+                            <td class="text-end fw-bold text-primary fs-6">{{
+                                "{:,}".format(detail.locked_amount_vnd).replace(",", ".") }} VND</td>
                         </tr>
                     </tbody>
                 </table>
@@ -317,23 +370,32 @@
         <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
             <span><i class="bi bi-receipt-cutoff me-1"></i> Phụ Phí Phát Sinh Trên Đơn (SAL-08 / BR-13 / NFR-07)</span>
             {% if detail.pending_surcharges_count > 0 %}
-            <span class="badge bg-warning text-dark">Còn {{ detail.pending_surcharges_count }} đề nghị PENDING (chặn hoàn tất đơn)</span>
+            <span class="badge bg-warning text-dark">Còn {{ detail.pending_surcharges_count }} đề nghị PENDING (chặn
+                hoàn tất đơn)</span>
             {% endif %}
         </div>
         <div class="card-body p-3 p-md-4">
             {% if detail.can_request_surcharge %}
-            <form method="post" action="/sales/orders/{{ detail.order_code }}/surcharges" enctype="multipart/form-data" class="row g-3 mb-4 pb-3 border-bottom">
+            <form method="post" action="/sales/orders/{{ detail.order_code }}/surcharges" enctype="multipart/form-data"
+                class="row g-3 mb-4 pb-3 border-bottom">
                 <div class="col-md-4">
-                    <label class="form-label small fw-semibold" for="sur_reason">Lý do phát sinh <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" id="sur_reason" name="reason" minlength="3" maxlength="500" value="{{ sfd.get('reason', '') }}" required placeholder="Phí chờ bãi, phát sinh bốc xếp...">
+                    <label class="form-label small fw-semibold" for="sur_reason">Lý do phát sinh <span
+                            class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="sur_reason" name="reason" minlength="3"
+                        maxlength="500" value="{{ sfd.get('reason', '') }}" required
+                        placeholder="Phí chờ bãi, phát sinh bốc xếp...">
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small fw-semibold" for="sur_amount">Số tiền (VND) <span class="text-danger">*</span></label>
-                    <input type="number" min="1" class="form-control form-control-sm" id="sur_amount" name="amount_vnd" value="{{ sfd.get('amount_vnd', '') }}" required>
+                    <label class="form-label small fw-semibold" for="sur_amount">Số tiền (VND) <span
+                            class="text-danger">*</span></label>
+                    <input type="number" min="1" class="form-control form-control-sm" id="sur_amount" name="amount_vnd"
+                        value="{{ sfd.get('amount_vnd', '') }}" required>
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-semibold" for="sur_evidence">Bằng chứng (PDF/JPG/PNG ≤ 5 MB) <span class="text-danger">*</span></label>
-                    <input type="file" class="form-control form-control-sm" id="sur_evidence" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <label class="form-label small fw-semibold" for="sur_evidence">Bằng chứng (PDF/JPG/PNG ≤ 5 MB) <span
+                            class="text-danger">*</span></label>
+                    <input type="file" class="form-control form-control-sm" id="sur_evidence" name="evidence_file"
+                        accept=".pdf,.jpg,.jpeg,.png" required>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
@@ -341,7 +403,8 @@
                     </button>
                 </div>
                 <div class="col-12">
-                    <input type="text" class="form-control form-control-sm" name="notes" maxlength="1000" value="{{ sfd.get('notes', '') }}" placeholder="Ghi chú chi tiết đính kèm (tùy chọn)...">
+                    <input type="text" class="form-control form-control-sm" name="notes" maxlength="1000"
+                        value="{{ sfd.get('notes', '') }}" placeholder="Ghi chú chi tiết đính kèm (tùy chọn)...">
                 </div>
             </form>
             {% endif %}
@@ -367,7 +430,8 @@
                                 <div class="fw-semibold">{{ s.reason }}</div>
                                 {% if s.notes %}<div class="text-muted">{{ s.notes }}</div>{% endif %}
                                 {% if s.can_download_evidence %}
-                                <a href="/sales/surcharges/{{ s.surcharge_code }}/evidence" class="text-decoration-none">
+                                <a href="/sales/surcharges/{{ s.surcharge_code }}/evidence"
+                                    class="text-decoration-none">
                                     <i class="bi bi-paperclip me-1"></i>{{ s.evidence_original_name }}
                                 </a>
                                 {% endif %}
@@ -385,15 +449,20 @@
                             </td>
                             <td class="text-end pe-3 small">
                                 {% if current_user.role == 'MGR' and s.can_review %}
-                                <form method="post" action="/sales/surcharges/{{ s.surcharge_code }}/decision" class="d-inline-flex gap-1 align-items-center">
+                                <form method="post" action="/sales/surcharges/{{ s.surcharge_code }}/decision"
+                                    class="d-inline-flex gap-1 align-items-center">
                                     <input type="hidden" name="version" value="{{ s.version }}">
                                     <input type="hidden" name="redirect_order_code" value="{{ detail.order_code }}">
-                                    <input type="text" name="review_notes" class="form-control form-control-sm" style="width: 130px;" placeholder="Ghi chú duyệt/từ chối">
-                                    <button type="submit" name="decision" value="APPROVED" class="btn btn-success btn-sm">Duyệt</button>
-                                    <button type="submit" name="decision" value="REJECTED" class="btn btn-outline-danger btn-sm">Từ chối</button>
+                                    <input type="text" name="review_notes" class="form-control form-control-sm"
+                                        style="width: 130px;" placeholder="Ghi chú duyệt/từ chối">
+                                    <button type="submit" name="decision" value="APPROVED"
+                                        class="btn btn-success btn-sm">Duyệt</button>
+                                    <button type="submit" name="decision" value="REJECTED"
+                                        class="btn btn-outline-danger btn-sm">Từ chối</button>
                                 </form>
                                 {% elif s.reviewed_by_username %}
-                                <span class="text-muted">{{ s.reviewed_by_username }}: {{ s.review_notes or '-' }}</span>
+                                <span class="text-muted">{{ s.reviewed_by_username }}: {{ s.review_notes or '-'
+                                    }}</span>
                                 {% else %}
                                 <span class="text-muted">Chờ MGR duyệt</span>
                                 {% endif %}
@@ -403,7 +472,8 @@
                         {% else %}
                         <tr>
                             <td colspan="6" class="text-center py-3 text-muted small">
-                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có phát sinh phụ phí nào trên đơn này.
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có phát sinh phụ phí nào trên đơn
+                                này.
                             </td>
                         </tr>
                         {% endif %}
@@ -417,7 +487,8 @@
     {% set ccfd = cancel_confirm_form_data if cancel_confirm_form_data is defined else {} %}
     <div class="card border shadow-sm mb-4" id="sal09-cancellation-section">
         <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-x-octagon me-1 text-danger"></i> Hủy Đơn Trước Thực Hiện Có Kiểm Soát (SAL-09 / BR-15 / NFR-05)</span>
+            <span><i class="bi bi-x-octagon me-1 text-danger"></i> Hủy Đơn Trước Thực Hiện Có Kiểm Soát (SAL-09 / BR-15
+                / NFR-05)</span>
             {% if detail.status == 'CANCELLED' %}
             <span class="badge bg-secondary">ĐÃ HỦY (CANCELLED)</span>
             {% elif detail.can_cancel_order or detail.can_request_cancellation %}
@@ -429,30 +500,44 @@
         <div class="card-body p-3 p-md-4">
             {% if detail.status == 'CANCELLED' %}
             <div class="alert alert-secondary border mb-3 small">
-                <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i>Đơn dịch vụ {{ detail.order_code }} đã được hủy có kiểm soát</div>
-                <div><strong>Người thực hiện (MGR):</strong> {{ detail.cancelled_by_username or '-' }} • <strong>Thời điểm:</strong> {{ detail.cancelled_at_display or '-' }}</div>
+                <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i>Đơn dịch vụ {{ detail.order_code }}
+                    đã được hủy có kiểm soát</div>
+                <div><strong>Người thực hiện (MGR):</strong> {{ detail.cancelled_by_username or '-' }} • <strong>Thời
+                        điểm:</strong> {{ detail.cancelled_at_display or '-' }}</div>
                 <div><strong>Lý do hủy (NFR-12):</strong> {{ detail.cancellation_reason or '-' }}</div>
-                <div class="text-muted mt-1">Tài nguyên &amp; lịch giữ chỗ liên kết đã được giải phóng hoàn toàn; công nợ hiệu lực đã điều chỉnh về 0 VND (BR-13); bản chụp thương mại &amp; báo giá chốt được giữ nguyên (BR-16); yêu cầu gốc {{ detail.request_code }} giữ nguyên trạng thái CONFIRMED (BR-05).</div>
+                <div class="text-muted mt-1">Tài nguyên &amp; lịch giữ chỗ liên kết đã được giải phóng hoàn toàn; công
+                    nợ hiệu lực đã điều chỉnh về 0 VND (BR-13); bản chụp thương mại &amp; báo giá chốt được giữ nguyên
+                    (BR-16); yêu cầu gốc {{ detail.request_code }} giữ nguyên trạng thái CONFIRMED (BR-05).</div>
             </div>
             {% elif detail.cancellation_block_reason %}
             <div class="alert alert-warning border mb-3 small">
-                <i class="bi bi-shield-exclamation me-1"></i> <strong>Không đủ điều kiện hủy đơn:</strong> {{ detail.cancellation_block_reason }}
+                <i class="bi bi-shield-exclamation me-1"></i> <strong>Không đủ điều kiện hủy đơn:</strong> {{
+                detail.cancellation_block_reason }}
             </div>
             {% endif %}
 
             {% if detail.can_request_cancellation and current_user.role == 'SAL' %}
-            <form method="post" action="/sales/orders/{{ detail.order_code }}/cancel-requests" class="row g-3 mb-4 pb-3 border-bottom">
+            <form method="post" action="/sales/orders/{{ detail.order_code }}/cancel-requests"
+                class="row g-3 mb-4 pb-3 border-bottom">
                 <div class="col-12">
-                    <h6 class="fw-bold small text-primary mb-0"><i class="bi bi-send me-1"></i>Đề xuất hủy đơn gửi Quản lý xem xét (TPL-SAL-002)</h6>
+                    <h6 class="fw-bold small text-primary mb-0"><i class="bi bi-send me-1"></i>Đề xuất hủy đơn gửi Quản
+                        lý xem xét (TPL-SAL-002)</h6>
                 </div>
                 <div class="col-md-7">
-                    <label class="form-label small fw-semibold" for="cxl_prop_reason">Lý do đề xuất hủy đơn <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" id="cxl_prop_reason" name="reason" minlength="5" maxlength="500" value="{{ cpfd.get('reason', '') }}" required placeholder="Ví dụ: Khách hàng dời lịch xuất hàng vô thời hạn trước khi xe xuất bãi">
-                    <div class="form-text text-muted">Tối thiểu 5 ký tự (NFR-12). Đề xuất sẽ ở trạng thái PENDING_REVIEW chờ Quản lý (MGR) phê duyệt hủy.</div>
+                    <label class="form-label small fw-semibold" for="cxl_prop_reason">Lý do đề xuất hủy đơn <span
+                            class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="cxl_prop_reason" name="reason"
+                        minlength="5" maxlength="500" value="{{ cpfd.get('reason', '') }}" required
+                        placeholder="Ví dụ: Khách hàng dời lịch xuất hàng vô thời hạn trước khi xe xuất bãi">
+                    <div class="form-text text-muted">Tối thiểu 5 ký tự (NFR-12). Đề xuất sẽ ở trạng thái PENDING_REVIEW
+                        chờ Quản lý (MGR) phê duyệt hủy.</div>
                 </div>
                 <div class="col-md-5">
-                    <label class="form-label small fw-semibold" for="cxl_prop_impact">Đánh giá ảnh hưởng tài nguyên / lịch (tùy chọn)</label>
-                    <input type="text" class="form-control form-control-sm" id="cxl_prop_impact" name="impact_summary" maxlength="500" value="{{ cpfd.get('impact_summary', '') }}" placeholder="Ví dụ: Cần giải phóng xe 51C-xxx &amp; tài xế">
+                    <label class="form-label small fw-semibold" for="cxl_prop_impact">Đánh giá ảnh hưởng tài nguyên /
+                        lịch (tùy chọn)</label>
+                    <input type="text" class="form-control form-control-sm" id="cxl_prop_impact" name="impact_summary"
+                        maxlength="500" value="{{ cpfd.get('impact_summary', '') }}"
+                        placeholder="Ví dụ: Cần giải phóng xe 51C-xxx &amp; tài xế">
                 </div>
                 <div class="col-12 text-end">
                     <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
@@ -463,39 +548,56 @@
             {% endif %}
 
             {% if detail.can_cancel_order and current_user.role == 'MGR' %}
-            <form method="post" action="/sales/orders/{{ detail.order_code }}/cancel" id="mgrCancelOrderForm" class="row g-3 mb-4 pb-3 border-bottom">
+            <form method="post" action="/sales/orders/{{ detail.order_code }}/cancel" id="mgrCancelOrderForm"
+                class="row g-3 mb-4 pb-3 border-bottom">
                 <input type="hidden" name="version" value="{{ detail.version }}">
                 <div class="col-12">
-                    <h6 class="fw-bold small text-danger mb-0"><i class="bi bi-shield-lock me-1"></i>Quản lý (MGR) xác nhận hủy đơn nguyên tử (NFR-01 / NFR-05)</h6>
+                    <h6 class="fw-bold small text-danger mb-0"><i class="bi bi-shield-lock me-1"></i>Quản lý (MGR) xác
+                        nhận hủy đơn nguyên tử (NFR-01 / NFR-05)</h6>
                 </div>
                 <div class="col-md-9">
-                    <label class="form-label small fw-semibold" for="cxl_mgr_reason">Lý do hủy đơn chính thức <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm" id="cxl_mgr_reason" name="reason" minlength="5" maxlength="500" value="{{ ccfd.get('reason', '') }}" required placeholder="Nhập lý do hủy đơn bắt buộc (tối thiểu 5 ký tự)...">
-                    <div class="form-text text-muted">Thao tác này sẽ chuyển đơn và bản ghi vận hành sang CANCELLED, giải phóng ResourceBooking và đưa tổng phải thu về 0 VND trong 1 giao dịch nguyên tử.</div>
+                    <label class="form-label small fw-semibold" for="cxl_mgr_reason">Lý do hủy đơn chính thức <span
+                            class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" id="cxl_mgr_reason" name="reason"
+                        minlength="5" maxlength="500" value="{{ ccfd.get('reason', '') }}" required
+                        placeholder="Nhập lý do hủy đơn bắt buộc (tối thiểu 5 ký tự)...">
+                    <div class="form-text text-muted">Thao tác này sẽ chuyển đơn và bản ghi vận hành sang CANCELLED,
+                        giải phóng ResourceBooking và đưa tổng phải thu về 0 VND trong 1 giao dịch nguyên tử.</div>
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
-                    <button type="button" class="btn btn-danger btn-sm w-100 fw-semibold" data-bs-toggle="modal" data-bs-target="#confirmCancelOrderModal">
+                    <button type="button" class="btn btn-danger btn-sm w-100 fw-semibold" data-bs-toggle="modal"
+                        data-bs-target="#confirmCancelOrderModal">
                         <i class="bi bi-x-circle me-1"></i> Xác Nhận Hủy Đơn (MGR)
                     </button>
                 </div>
-                <div class="modal fade" id="confirmCancelOrderModal" tabindex="-1" aria-labelledby="confirmCancelOrderModalLabel" aria-hidden="true">
+                <div class="modal fade" id="confirmCancelOrderModal" tabindex="-1"
+                    aria-labelledby="confirmCancelOrderModalLabel" aria-hidden="true">
                     <div class="modal-dialog">
                         <div class="modal-content">
                             <div class="modal-header bg-light">
-                                <h5 class="modal-title fw-bold text-danger" id="confirmCancelOrderModalLabel">Xác nhận hủy đơn {{ detail.order_code }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                                <h5 class="modal-title fw-bold text-danger" id="confirmCancelOrderModalLabel">Xác nhận
+                                    hủy đơn {{ detail.order_code }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                    aria-label="Đóng"></button>
                             </div>
                             <div class="modal-body small">
-                                <p>Bạn sắp thực hiện hủy đơn <strong>{{ detail.order_code }}</strong> ({{ detail.service_type }}) trước vận hành:</p>
+                                <p>Bạn sắp thực hiện hủy đơn <strong>{{ detail.order_code }}</strong> ({{
+                                    detail.service_type }}) trước vận hành:</p>
                                 <ul class="mb-0">
-                                    <li>Bản ghi vận hành <strong>{{ detail.assignment.operational_record_code }}</strong> chuyển sang <code>CANCELLED</code>.</li>
-                                    <li>Toàn bộ lịch giữ chỗ tài nguyên (<code>ResourceBooking</code>) được giải phóng.</li>
-                                    <li>Tổng phải thu điều chỉnh về <code>0 VND</code> (<code>BR-13</code>), giữ nguyên bản chụp thương mại (<code>BR-16</code>) và khóa yêu cầu gốc (<code>BR-05</code>).</li>
+                                    <li>Bản ghi vận hành <strong>{{ detail.assignment.operational_record_code
+                                            }}</strong> chuyển sang <code>CANCELLED</code>.</li>
+                                    <li>Toàn bộ lịch giữ chỗ tài nguyên (<code>ResourceBooking</code>) được giải phóng.
+                                    </li>
+                                    <li>Tổng phải thu điều chỉnh về <code>0 VND</code> (<code>BR-13</code>), giữ nguyên
+                                        bản chụp thương mại (<code>BR-16</code>) và khóa yêu cầu gốc
+                                        (<code>BR-05</code>).</li>
                                 </ul>
                             </div>
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Quay lại</button>
-                                <button type="submit" class="btn btn-danger btn-sm fw-semibold">Thực Hiện Hủy Đơn</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    data-bs-dismiss="modal">Quay lại</button>
+                                <button type="submit" class="btn btn-danger btn-sm fw-semibold">Thực Hiện Hủy
+                                    Đơn</button>
                             </div>
                         </div>
                     </div>
@@ -522,7 +624,8 @@
                             <td class="small fw-bold">{{ cr.cancellation_code }}</td>
                             <td class="small">
                                 <div class="fw-semibold">{{ cr.reason }}</div>
-                                {% if cr.impact_summary %}<div class="text-muted">{{ cr.impact_summary }}</div>{% endif %}
+                                {% if cr.impact_summary %}<div class="text-muted">{{ cr.impact_summary }}</div>{% endif
+                                %}
                             </td>
                             <td class="small">{{ cr.requested_by_username }} • {{ cr.requested_at_display }}</td>
                             <td class="small">
@@ -536,16 +639,21 @@
                             </td>
                             <td class="small text-muted">
                                 {% if cr.reviewed_by_username %}
-                                {{ cr.reviewed_by_username }} ({{ cr.reviewed_at_display or '-' }}): {{ cr.review_notes or '-' }}
+                                {{ cr.reviewed_by_username }} ({{ cr.reviewed_at_display or '-' }}): {{ cr.review_notes
+                                or '-' }}
                                 {% else %}
                                 Chờ Quản lý (MGR) xem xét
                                 {% endif %}
                             </td>
                             <td class="text-end pe-3 small">
-                                {% if current_user.role == 'MGR' and cr.status == 'PENDING_REVIEW' and detail.status == 'CONFIRMED' %}
-                                <form method="post" action="/sales/cancellations/{{ cr.cancellation_code }}/reject" class="d-inline-flex gap-1 align-items-center">
+                                {% if current_user.role == 'MGR' and cr.status == 'PENDING_REVIEW' and detail.status ==
+                                'CONFIRMED' %}
+                                <form method="post" action="/sales/cancellations/{{ cr.cancellation_code }}/reject"
+                                    class="d-inline-flex gap-1 align-items-center">
                                     <input type="hidden" name="version" value="{{ cr.version }}">
-                                    <input type="text" name="review_notes" minlength="5" maxlength="500" required class="form-control form-control-sm" style="width: 170px;" placeholder="Lý do từ chối hủy...">
+                                    <input type="text" name="review_notes" minlength="5" maxlength="500" required
+                                        class="form-control form-control-sm" style="width: 170px;"
+                                        placeholder="Lý do từ chối hủy...">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Từ chối</button>
                                 </form>
                                 {% else %}
@@ -557,7 +665,8 @@
                         {% else %}
                         <tr>
                             <td colspan="6" class="text-center py-3 text-muted small">
-                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có đề xuất hủy đơn nào được ghi nhận trên đơn này.
+                                <i class="bi bi-inbox fs-4 d-block mb-1"></i> Chưa có đề xuất hủy đơn nào được ghi nhận
+                                trên đơn này.
                             </td>
                         </tr>
                         {% endif %}

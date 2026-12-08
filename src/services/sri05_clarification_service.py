@@ -211,7 +211,60 @@ class SRI05ClarificationService:
         if override_notes and override_notes.strip():
             known.setdefault("notes_context", override_notes.strip())
 
+        self._detect_inline_conflicts(
+            known=known,
+            notes_text=" ".join(filter(None, [req.notes, override_notes])),
+            conflicts=conflicts,
+        )
+
         return service_type, known, conflicts, deadline
+
+    @staticmethod
+    def _detect_inline_conflicts(
+        *,
+        known: Dict[str, str],
+        notes_text: str,
+        conflicts: List[str],
+    ) -> None:
+        """Detect invalid phone format and weight mismatch between notes and form fields."""
+        phone_val = known.get("phone", "").strip()
+        if phone_val:
+            digits = re.sub(r"[\s.\-()]+", "", phone_val)
+            if digits.startswith("+84"):
+                digits = "0" + digits[3:]
+            if not re.fullmatch(r"0\d{9,10}", digits):
+                msg = f"Số điện thoại '{phone_val}' không đúng định dạng 10-11 chữ số Việt Nam."
+                if msg not in conflicts:
+                    conflicts.append(msg)
+
+        weight_raw = known.get("estimated_weight_kg", "").strip()
+        if weight_raw and notes_text.strip():
+            try:
+                form_kg = float(weight_raw.replace(",", "."))
+            except ValueError:
+                form_kg = None
+            if form_kg is not None and form_kg > 0:
+                ton_match = re.search(
+                    r"(\d+(?:[.,]\d+)?)\s*(?:tấn|tan)\b", notes_text, re.I
+                )
+                kg_match = re.search(r"(\d+(?:[.,]\d+)?)\s*kg\b", notes_text, re.I)
+                note_kg: Optional[float] = None
+                note_desc = ""
+                if ton_match:
+                    val = float(ton_match.group(1).replace(",", "."))
+                    note_kg = val * 1000.0
+                    note_desc = f"{ton_match.group(1)} tấn (~{int(note_kg) if note_kg.is_integer() else note_kg} kg)"
+                elif kg_match:
+                    val = float(kg_match.group(1).replace(",", "."))
+                    note_kg = val
+                    note_desc = f"{kg_match.group(1)} kg"
+                if note_kg is not None and abs(note_kg - form_kg) > max(1.0, form_kg * 0.05):
+                    msg = (
+                        f"Khối lượng trong ghi chú ({note_desc}) mâu thuẫn với "
+                        f"khối lượng trên hồ sơ ({weight_raw} kg)."
+                    )
+                    if msg not in conflicts:
+                        conflicts.append(msg)
 
     @classmethod
     def deterministic_generate(

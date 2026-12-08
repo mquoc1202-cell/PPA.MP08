@@ -32,6 +32,10 @@
                 {% elif trip.status == 'COMPLETED' %}<i class="bi bi-check2-all me-1"></i> Hoàn tất
                 {% else %}{{ trip.status }}{% endif %}
             </span>
+            {% set oka04_entity_type = 'TRIP' %}
+            {% set oka04_entity_code = trip.reference_code %}
+            {% set oka04_expected_status = trip.status %}
+            {% include "partials/oka04_assistant.html" %}
             {% if current_user and current_user.role == 'DSP' %}
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="showCreateIssueModal()" title="Báo cáo sự cố phát sinh" style="border-radius: 0 !important; font-weight: 600; font-size: 0.78rem;">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i> Báo Cáo Sự Cố
